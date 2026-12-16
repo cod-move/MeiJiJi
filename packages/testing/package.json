@@ -1,0 +1,14 @@
+{
+  "name": "@tgp/testing",
+  "version": "0.1.0",
+  "description": "插件测试工具：不连 Telegram，模拟 Update 和 Bot API",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@tgp/core": "workspace:*",
+    "@tgp/sdk": "workspace:*",
+    "grammy": "^1.48.0"
+  }
+}

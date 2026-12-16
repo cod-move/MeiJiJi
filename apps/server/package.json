@@ -1,0 +1,15 @@
+{
+  "name": "@tgp/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/main.ts",
+    "start": "tsx src/main.ts"
+  },
+  "dependencies": {
+    "@tgp/core": "workspace:*",
+    "@tgp/plugin-welcome": "workspace:*",
+    "@tgp/sdk": "workspace:*"
+  }
+}

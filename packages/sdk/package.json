@@ -1,0 +1,13 @@
+{
+  "name": "@tgp/sdk",
+  "version": "0.1.0",
+  "description": "插件开发 SDK：definePlugin、类型定义与常用工具",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "grammy": "^1.48.0",
+    "zod": "^4.6.7"
+  }
+}
