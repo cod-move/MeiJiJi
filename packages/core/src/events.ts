@@ -1,5 +1,5 @@
 import type { EventBus } from '@tgp/sdk'
-import type { CoreLogger } from './logger'
+import type { CoreLogger } from './logger.ts'
 
 type Handler = (payload: unknown) => unknown
 

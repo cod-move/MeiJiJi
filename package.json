@@ -9,14 +9,22 @@
   "scripts": {
     "dev": "pnpm --filter @tgp/server dev",
     "start": "pnpm --filter @tgp/server start",
-    "typecheck": "tsc --noEmit",
+    "build:admin": "pnpm --filter @tgp/admin build",
+    "build:packages": "pnpm --filter @tgp/sdk build && pnpm --filter @tgp/core build && pnpm --filter @tgp/testing build",
+    "dev:admin": "pnpm --filter @tgp/admin dev",
+    "mock:admin": "pnpm --filter @tgp/admin mock",
+    "create-plugin": "tsx packages/cli/src/bin.ts create-plugin",
+    "tgp": "tsx packages/cli/src/bin.ts",
+    "typecheck": "tsc --noEmit && pnpm --filter @tgp/admin typecheck",
     "test": "vitest run",
+    "test:pg": "vitest run --mode pg",
     "test:watch": "vitest",
     "lint": "biome check .",
     "format": "biome check --write ."
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.11",
+    "@electric-sql/pglite-socket": "^0.3.4",
     "@types/node": "^24.0.0",
     "tsx": "^4.23.16",
     "typescript": "^7.0.2",

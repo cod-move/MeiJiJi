@@ -1,0 +1,14 @@
+{
+  "name": "@tgp/cli",
+  "version": "0.1.0",
+  "private": true,
+  "description": "开发和部署工具：pnpm create-plugin 生成插件模板，pnpm tgp 搜索和安装 npm 上的插件",
+  "type": "module",
+  "exports": {
+    ".": "./src/create-plugin.ts",
+    "./market": "./src/market.ts"
+  },
+  "dependencies": {
+    "@tgp/core": "workspace:*"
+  }
+}

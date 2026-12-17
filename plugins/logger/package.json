@@ -1,0 +1,21 @@
+{
+  "name": "@tgp/plugin-logger",
+  "version": "0.1.0",
+  "description": "管理日志：把所有管理操作发到指定频道或群",
+  "type": "module",
+  "keywords": [
+    "tgp-plugin"
+  ],
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "tgp": {
+    "id": "logger"
+  },
+  "dependencies": {
+    "@tgp/sdk": "workspace:*"
+  },
+  "devDependencies": {
+    "@tgp/testing": "workspace:*"
+  }
+}

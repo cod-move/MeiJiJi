@@ -2,12 +2,42 @@
   "name": "@tgp/sdk",
   "version": "0.1.0",
   "description": "插件开发 SDK：definePlugin、类型定义与常用工具",
+  "license": "AGPL-3.0-only",
   "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
   "exports": {
     ".": "./src/index.ts"
   },
+  "files": [
+    "dist",
+    "src",
+    "!src/**/*.test.ts"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepack": "pnpm run build"
+  },
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
+    }
+  },
+  "keywords": [
+    "telegram",
+    "bot",
+    "grammy",
+    "tgp",
+    "plugin-sdk"
+  ],
   "dependencies": {
     "grammy": "^1.48.0",
+    "kysely": "^0.29.9",
     "zod": "^4.6.7"
   }
 }

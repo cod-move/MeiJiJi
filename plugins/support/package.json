@@ -1,0 +1,21 @@
+{
+  "name": "@tgp/plugin-support",
+  "version": "0.1.0",
+  "description": "用户私聊 Bot 的消息转到客服群，客服在群里直接回复",
+  "type": "module",
+  "keywords": [
+    "tgp-plugin"
+  ],
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "tgp": {
+    "id": "support"
+  },
+  "dependencies": {
+    "@tgp/sdk": "workspace:*"
+  },
+  "devDependencies": {
+    "@tgp/testing": "workspace:*"
+  }
+}

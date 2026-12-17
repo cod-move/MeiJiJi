@@ -1,0 +1,92 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Lint、类型检查、构建
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm build:admin
+      - run: pnpm build:packages
+
+  test:
+    name: 测试（Node ${{ matrix.node }}，SQLite）
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ matrix.node }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+
+  test-pg:
+    name: 测试（PostgreSQL）
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: tgp
+          POSTGRES_PASSWORD: tgp
+          POSTGRES_DB: tgp
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U tgp -d tgp"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # 全部测试跑在 PGlite（WASM 版 PostgreSQL）上
+      - run: pnpm test:pg
+      # 用真实的 PostgreSQL 和 pg 驱动验证多实例需要的咨询锁、LISTEN/NOTIFY
+      - run: pnpm vitest run packages/core/test/postgres-driver.test.ts
+        env:
+          TGP_TEST_PG_URL: postgres://tgp:tgp@localhost:5432/tgp
+
+  docker:
+    name: 构建 Docker 镜像
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          tags: tgp:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

@@ -1,7 +1,7 @@
 import { ROLE_RANK, type Role } from '@tgp/sdk'
-import type { Context } from 'grammy'
-import type { Clock } from './kv'
-import type { CoreLogger } from './logger'
+import type { Api, Context } from 'grammy'
+import type { Clock } from './kv.ts'
+import type { CoreLogger } from './logger.ts'
 
 /** Telegram 匿名管理员发言时 from 是这个固定账号 */
 const GROUP_ANONYMOUS_BOT = 1087968824
@@ -30,17 +30,25 @@ export class RoleResolver {
     if (chat.type === 'private') return 'creator' // 私聊里用户就是这个聊天的主人
     if (ctx.msg?.sender_chat?.id === chat.id) return 'admin' // 匿名管理员
     if (userId === undefined || userId === GROUP_ANONYMOUS_BOT) return 'user'
+    return this.memberRole(botId, ctx.api, chat.id, userId)
+  }
 
-    const key = `${botId}:${chat.id}:${userId}`
+  isSuperuser(userId: number): boolean {
+    return this.superusers.has(userId)
+  }
+
+  /** 用户在某个群（或频道）里的角色，不含超管判断；结果缓存 */
+  async memberRole(botId: string, api: Api, chatId: number, userId: number): Promise<Role> {
+    const key = `${botId}:${chatId}:${userId}`
     const cached = this.cache.get(key)
     if (cached && this.clock() - cached.at < this.ttlMs) return cached.role
 
     let role: Role = 'user'
     try {
-      const member = await ctx.api.getChatMember(chat.id, userId)
+      const member = await api.getChatMember(chatId, userId)
       role = member.status === 'creator' ? 'creator' : member.status === 'administrator' ? 'admin' : 'user'
     } catch (err) {
-      this.logger.warn(`查询成员身份失败 chat=${chat.id} user=${userId}`, err)
+      this.logger.warn(`查询成员身份失败 chat=${chatId} user=${userId}`, err)
       return 'user' // 查询失败不缓存
     }
     this.cache.set(key, { role, at: this.clock() })

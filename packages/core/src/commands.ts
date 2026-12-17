@@ -1,5 +1,5 @@
 import type { Role } from '@tgp/sdk'
-import type { CoreLogger } from './logger'
+import type { CoreLogger } from './logger.ts'
 
 export interface CommandEntry {
   name: string

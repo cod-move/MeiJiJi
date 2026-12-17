@@ -2,16 +2,50 @@
   "name": "@tgp/core",
   "version": "0.1.0",
   "description": "平台运行时：Bot 管理、插件网关、配置、存储、调度、发送队列",
+  "license": "AGPL-3.0-only",
   "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
   "exports": {
     ".": "./src/index.ts"
   },
+  "files": [
+    "dist",
+    "src",
+    "!src/**/*.test.ts"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepack": "pnpm run build"
+  },
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
+    }
+  },
+  "keywords": [
+    "telegram",
+    "bot",
+    "grammy",
+    "tgp"
+  ],
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.21.0",
     "@grammyjs/auto-retry": "^2.0.2",
     "@grammyjs/runner": "^2.0.3",
     "@tgp/sdk": "workspace:*",
     "croner": "^11.1.0",
     "grammy": "^1.48.0",
+    "kysely": "^0.29.9",
+    "pg": "^8.23.1",
     "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.23.1"
   }
 }

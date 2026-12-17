@@ -1,0 +1,40 @@
+# 标准部署：Bot + PostgreSQL。
+#   cp .env.example .env   # 填写 BOT_TOKEN、SUPERUSERS，并设置 POSTGRES_PASSWORD
+#   docker compose up -d --build
+# 详见 docs/deploy.md
+
+services:
+  bot:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE: postgres://tgp:${POSTGRES_PASSWORD:?请在 .env 里设置 POSTGRES_PASSWORD}@postgres:5432/tgp
+      HTTP_PORT: ${HTTP_PORT:-8080}
+    ports:
+      # 只监听本机；对外请放在反向代理（Caddy、Nginx）后面，由它提供 https
+      - "127.0.0.1:${HTTP_PORT:-8080}:${HTTP_PORT:-8080}"
+    volumes:
+      - bot-data:/app/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: tgp
+      POSTGRES_DB: tgp
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?请在 .env 里设置 POSTGRES_PASSWORD}
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tgp -d tgp"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  bot-data:
+  pg-data:

@@ -2,11 +2,40 @@
   "name": "@tgp/testing",
   "version": "0.1.0",
   "description": "插件测试工具：不连 Telegram，模拟 Update 和 Bot API",
+  "license": "AGPL-3.0-only",
   "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
   "exports": {
     ".": "./src/index.ts"
   },
+  "files": [
+    "dist",
+    "src",
+    "!src/**/*.test.ts"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepack": "pnpm run build"
+  },
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
+    }
+  },
+  "keywords": [
+    "telegram",
+    "bot",
+    "tgp",
+    "testing"
+  ],
   "dependencies": {
+    "@electric-sql/pglite": "^0.6.3",
     "@tgp/core": "workspace:*",
     "@tgp/sdk": "workspace:*",
     "grammy": "^1.48.0"

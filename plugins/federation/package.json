@@ -1,0 +1,22 @@
+{
+  "name": "@tgp/plugin-federation",
+  "version": "0.1.0",
+  "description": "多个群组成联盟，在一个群封禁，所有成员群同步封禁",
+  "type": "module",
+  "keywords": [
+    "tgp-plugin"
+  ],
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "tgp": {
+    "id": "federation"
+  },
+  "dependencies": {
+    "@tgp/sdk": "workspace:*"
+  },
+  "devDependencies": {
+    "@tgp/testing": "workspace:*",
+    "@tgp/plugin-admin": "workspace:*"
+  }
+}

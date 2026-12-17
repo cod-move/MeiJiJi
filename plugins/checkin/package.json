@@ -1,0 +1,21 @@
+{
+  "name": "@tgp/plugin-checkin",
+  "version": "0.1.0",
+  "description": "每日签到领积分，连续签到有奖励，群内积分排行",
+  "type": "module",
+  "keywords": [
+    "tgp-plugin"
+  ],
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "tgp": {
+    "id": "checkin"
+  },
+  "dependencies": {
+    "@tgp/sdk": "workspace:*"
+  },
+  "devDependencies": {
+    "@tgp/testing": "workspace:*"
+  }
+}

@@ -63,3 +63,24 @@ describe('welcome 插件', () => {
     expect(t.sentTexts()).toEqual([])
   })
 })
+
+describe('welcome 插件的多语言', () => {
+  it('群语言设为英文后，默认欢迎语和提示都变成英文', async () => {
+    const t = await createTestBot({ plugins: [welcome] })
+    const group = t.group({ title: 'Devs' })
+    const admin = t.user()
+    t.setMember(group.id, admin.id, 'administrator')
+    await t.message(group, admin, '/lang en')
+    await t.newMembers(group, [t.user({ first_name: 'Alice' }), t.user({ first_name: 'Bob' })])
+    expect(t.lastText()).toBe('Welcome Alice, Bob to Devs!')
+
+    await t.message(group, admin, '/setwelcome')
+    expect(t.lastText()).toContain('Usage: /setwelcome <text>')
+
+    // 管理员自定义的欢迎语不随语言变化
+    await t.message(group, admin, '/setwelcome Hi {name}')
+    await t.newMembers(group, [t.user({ first_name: 'Carol' })])
+    expect(t.lastText()).toBe('Hi Carol')
+    await t.dispose()
+  })
+})

@@ -1,0 +1,21 @@
+{
+  "name": "@tgp/plugin-notes",
+  "version": "0.1.0",
+  "description": "笔记：保存常用回复，用 /get 或 #名称 调取",
+  "type": "module",
+  "keywords": [
+    "tgp-plugin"
+  ],
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "tgp": {
+    "id": "notes"
+  },
+  "dependencies": {
+    "@tgp/sdk": "workspace:*"
+  },
+  "devDependencies": {
+    "@tgp/testing": "workspace:*"
+  }
+}

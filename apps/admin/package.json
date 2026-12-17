@@ -1,0 +1,26 @@
+{
+  "name": "@tgp/admin",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Web 管理后台（Vue + Vite），构建后由 @tgp/server 在 /admin/ 提供",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "typecheck": "vue-tsc --noEmit",
+    "mock": "tsx scripts/mock-server.ts"
+  },
+  "dependencies": {
+    "vue": "^3.5.47",
+    "vue-router": "^5.7.1"
+  },
+  "devDependencies": {
+    "@tgp/core": "workspace:*",
+    "@tgp/server": "workspace:*",
+    "@tgp/testing": "workspace:*",
+    "@vitejs/plugin-vue": "^6.1.1",
+    "typescript": "~6.0.3",
+    "vite": "^8.4.4",
+    "vue-tsc": "^3.4.2"
+  }
+}

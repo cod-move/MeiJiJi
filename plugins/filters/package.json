@@ -1,0 +1,21 @@
+{
+  "name": "@tgp/plugin-filters",
+  "version": "0.1.0",
+  "description": "关键词自动回复",
+  "type": "module",
+  "keywords": [
+    "tgp-plugin"
+  ],
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "tgp": {
+    "id": "filters"
+  },
+  "dependencies": {
+    "@tgp/sdk": "workspace:*"
+  },
+  "devDependencies": {
+    "@tgp/testing": "workspace:*"
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "name": "@tgp/plugin-antispam",
+  "version": "0.1.0",
+  "description": "反垃圾：刷屏检测、链接过滤、转发过滤",
+  "type": "module",
+  "keywords": [
+    "tgp-plugin"
+  ],
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "tgp": {
+    "id": "antispam"
+  },
+  "dependencies": {
+    "@tgp/sdk": "workspace:*"
+  },
+  "devDependencies": {
+    "@tgp/testing": "workspace:*"
+  }
+}

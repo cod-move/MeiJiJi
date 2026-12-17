@@ -1,0 +1,21 @@
+{
+  "name": "@tgp/plugin-admin",
+  "version": "0.1.0",
+  "description": "群管理：封禁、踢出、禁言、警告",
+  "type": "module",
+  "keywords": [
+    "tgp-plugin"
+  ],
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "tgp": {
+    "id": "admin"
+  },
+  "dependencies": {
+    "@tgp/sdk": "workspace:*"
+  },
+  "devDependencies": {
+    "@tgp/testing": "workspace:*"
+  }
+}

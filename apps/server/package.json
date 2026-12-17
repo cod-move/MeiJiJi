@@ -5,11 +5,27 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/main.ts",
-    "start": "tsx src/main.ts"
+    "start": "node --import tsx src/main.ts"
   },
   "dependencies": {
     "@tgp/core": "workspace:*",
+    "@tgp/plugin-admin": "workspace:*",
+    "@tgp/plugin-ai-chat": "workspace:*",
+    "@tgp/plugin-antispam": "workspace:*",
+    "@tgp/plugin-captcha": "workspace:*",
+    "@tgp/plugin-channel-scheduler": "workspace:*",
+    "@tgp/plugin-checkin": "workspace:*",
+    "@tgp/plugin-federation": "workspace:*",
+    "@tgp/plugin-filters": "workspace:*",
+    "@tgp/plugin-giveaway": "workspace:*",
+    "@tgp/plugin-logger": "workspace:*",
+    "@tgp/plugin-notes": "workspace:*",
+    "@tgp/plugin-paid-group": "workspace:*",
+    "@tgp/plugin-rss": "workspace:*",
+    "@tgp/plugin-support": "workspace:*",
+    "@tgp/plugin-webhook-relay": "workspace:*",
     "@tgp/plugin-welcome": "workspace:*",
-    "@tgp/sdk": "workspace:*"
+    "@tgp/sdk": "workspace:*",
+    "tsx": "^4.23.16"
   }
 }

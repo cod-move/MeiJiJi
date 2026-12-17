@@ -13,6 +13,8 @@
     "esModuleInterop": true,
     "skipLibCheck": true,
     "resolveJsonModule": true,
+    "allowImportingTsExtensions": true,
+    "rewriteRelativeImportExtensions": true,
     "noEmit": true
   },
   "include": [
@@ -21,6 +23,8 @@
     "plugins/*/src",
     "plugins/*/test",
     "apps/*/src",
-    "vitest.config.ts"
-  ]
+    "vitest.config.ts",
+    "apps/admin/scripts"
+  ],
+  "exclude": ["apps/admin/src"]
 }
