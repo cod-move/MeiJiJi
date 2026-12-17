@@ -1,7 +1,7 @@
 import { ref } from 'vue'
 
 const zh = {
-  appName: 'TGP 管理后台',
+  appName: '{name} 管理后台',
   chats: '群组',
   global: '全局配置',
   overview: '概览',
@@ -14,7 +14,7 @@ const zh = {
   cancel: '撤销修改',
   back: '返回',
   superuser: '超管',
-  'login.title': '登录管理后台',
+  'login.title': '登录 {name} 管理后台',
   'login.subtitle': '用你的 Telegram 账号登录，管理 Bot 的插件和配置。',
   'login.widget': '使用 Telegram 登录',
   'login.widgetHint': '需要部署者先在 @BotFather 里为 @{bot} 设置域名（/setdomain）。',
@@ -62,6 +62,10 @@ const zh = {
   'overview.ai': 'AI 服务',
   'overview.aiOff': '未配置',
   'overview.plugins': '已加载的插件',
+  'site.title': '平台设置',
+  'site.hint': '对所有 Bot 生效。',
+  'site.name': '平台名称',
+  'site.nameHint': '显示在后台页头、浏览器标题和登录页，最多 {max} 个字符。留空恢复默认（{default}）。',
   'overview.notStarted': '未启动',
   plugins: '插件',
   'plugins.installed': '已安装的插件',
@@ -133,7 +137,7 @@ const zh = {
 type Key = keyof typeof zh
 
 const en: Record<Key, string> = {
-  appName: 'TGP Admin',
+  appName: '{name} Admin',
   chats: 'Chats',
   global: 'Global settings',
   overview: 'Overview',
@@ -146,7 +150,7 @@ const en: Record<Key, string> = {
   cancel: 'Discard changes',
   back: 'Back',
   superuser: 'Superuser',
-  'login.title': 'Sign in',
+  'login.title': 'Sign in to {name}',
   'login.subtitle': 'Sign in with your Telegram account to manage the bot’s plugins and settings.',
   'login.widget': 'Log in with Telegram',
   'login.widgetHint': 'The operator must first set the domain for @{bot} in @BotFather (/setdomain).',
@@ -194,6 +198,11 @@ const en: Record<Key, string> = {
   'overview.ai': 'AI service',
   'overview.aiOff': 'Not configured',
   'overview.plugins': 'Loaded plugins',
+  'site.title': 'Platform settings',
+  'site.hint': 'Applies to every bot.',
+  'site.name': 'Platform name',
+  'site.nameHint':
+    'Shown in the admin header, the browser tab and the sign-in page. Up to {max} characters. Leave empty to use the default ({default}).',
   'overview.notStarted': 'Not started',
   plugins: 'Plugins',
   'plugins.installed': 'Installed plugins',
@@ -298,7 +307,7 @@ export function errorText(err: unknown): string {
   const code = (err as { code?: string }).code ?? String(err)
   if (code === 'market_unavailable') return t('error.market')
   const message = (err as { data?: { message?: unknown } }).data?.message
-  if (code === 'plugin_refused' && typeof message === 'string') return message
+  if ((code === 'plugin_refused' || code === 'invalid_name') && typeof message === 'string') return message
   if (status === 403) return t('error.forbidden')
   if (status === 404) return t('error.notFound')
   return t('error.generic', { code })

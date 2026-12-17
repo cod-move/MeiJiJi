@@ -6,8 +6,12 @@ export interface SessionUser {
   superuser: boolean
 }
 
+export interface SiteInfo {
+  name: string
+}
 export interface SessionInfo {
   user: SessionUser | null
+  site: SiteInfo
   login: { widget: { botId: number; username: string } | null; bots: string[] }
 }
 
@@ -179,6 +183,7 @@ export const api = {
   loginWithWidget: (data: TelegramLoginUser) => request<{ user: SessionUser }>('POST', '/login/widget', data),
   logout: () => request<{ ok: true }>('POST', '/logout', {}),
   bots: () => request<{ bots: BotInfo[] }>('GET', '/bots'),
+  setSiteName: (name: string) => request<{ site: SiteInfo }>('PUT', '/site', { name }),
   overview: (bot: string) => request<Overview>('GET', `/bots/${enc(bot)}/overview`),
   installedPlugins: () => request<PluginList>('GET', '/plugins'),
   market: (q: string, from = 0) =>

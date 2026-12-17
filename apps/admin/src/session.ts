@@ -1,5 +1,5 @@
 import { computed, reactive } from 'vue'
-import { api, type BotInfo, type SessionInfo } from './api'
+import { api, type BotInfo, type SessionInfo, type SiteInfo } from './api'
 
 /** 全局状态：当前登录的用户、可以登录的方式、Bot 列表 */
 export const session = reactive({
@@ -7,6 +7,8 @@ export const session = reactive({
   user: null as SessionInfo['user'],
   login: { widget: null, bots: [] } as SessionInfo['login'],
   bots: [] as BotInfo[],
+  /** 平台名称，由超管在概览页修改 */
+  site: { name: 'TGP' } as SiteInfo,
 })
 
 export const isSuperuser = computed(() => session.user?.superuser ?? false)
@@ -15,6 +17,7 @@ export async function loadSession(): Promise<void> {
   const info = await api.session()
   session.user = info.user
   session.login = info.login
+  session.site = info.site
   session.bots = info.user ? (await api.bots()).bots : []
   session.loaded = true
 }

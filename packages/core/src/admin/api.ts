@@ -16,6 +16,7 @@ import { RoleResolver } from '../roles.ts'
 import { describeSchema } from '../schema.ts'
 import type { AdminAuth, AdminUser } from './auth.ts'
 import type { ChatRegistry, KnownChat } from './chats.ts'
+import type { SiteSettings } from './site.ts'
 import { staticHandler } from './static.ts'
 
 export interface AdminApiDeps {
@@ -28,6 +29,8 @@ export interface AdminApiDeps {
   roles: RoleResolver
   chats: ChatRegistry
   auth: AdminAuth
+  /** 平台名称等显示设置 */
+  site: SiteSettings
   publicUrl: string
   /** Telegram 登录按钮用哪个 Bot；undefined 表示不提供登录按钮 */
   widgetBot?: BotInstance
@@ -92,7 +95,7 @@ function botInfo(bot: BotInstance) {
 
 /** 注册 Web 后台的接口（/admin/api/...）和页面（/admin/...） */
 export function registerAdminApi(deps: AdminApiDeps): void {
-  const { router, bots, plugins, config, pluginState, audit, roles, chats, auth, logger } = deps
+  const { router, bots, plugins, config, pluginState, audit, roles, chats, auth, site, logger } = deps
   const publicOrigin = new URL(deps.publicUrl).origin
 
   const readBody = async (req: Request): Promise<Record<string, unknown>> => {
@@ -214,6 +217,8 @@ export function registerAdminApi(deps: AdminApiDeps): void {
     const widget = deps.widgetBot ? botInfo(deps.widgetBot) : undefined
     return json({
       user: user ? sessionUser(user) : null,
+      // 登录前也要显示平台名称，所以放在公开的接口里
+      site: await site.get(),
       login: {
         widget:
           widget?.userId && widget.username ? { botId: widget.userId, username: widget.username } : null,
@@ -244,6 +249,22 @@ export function registerAdminApi(deps: AdminApiDeps): void {
   open('POST', '/logout', async (req) =>
     json({ ok: true }, 200, { 'set-cookie': await auth.destroySession(req) }),
   )
+
+  /* ---------------- 平台设置（超管） ---------------- */
+
+  authed('PUT', '/site', async (call) => {
+    requireSuperuser(call)
+    const body = await readBody(call.req)
+    if (typeof body.name !== 'string') throw new ApiError(400, 'bad_request')
+    try {
+      const info = await site.setName(body.name)
+      logger.info(`平台名称改为“${info.name}”，操作人：${call.user.name}（${call.user.id}）`)
+      return json({ site: info })
+    } catch (err) {
+      if (err instanceof RangeError) throw new ApiError(400, 'invalid_name', { message: err.message })
+      throw err
+    }
+  })
 
   /* ---------------- Bot 和群 ---------------- */
 

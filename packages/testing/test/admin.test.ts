@@ -2,6 +2,7 @@ import { createHash, createHmac } from 'node:crypto'
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { SiteSettings } from '@tgp/core'
 import { DataViewError, definePlugin, MODERATION_EVENT, type ModerationEvent, paginate, z } from '@tgp/sdk'
 import type { User } from 'grammy/types'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -534,5 +535,46 @@ describe('操作日志和插件数据', () => {
     await t.advance(25 * 60 * 60_000)
     expect(await t.platform.audit.purge()).toBe(60)
     expect((await api(cookie, 'GET', `${base}/audit`)).data.entries).toEqual([])
+  })
+})
+
+describe('平台设置', () => {
+  it('平台名称：登录前也能读到，只有超管能改，空字符串恢复默认，多个实例共享', async () => {
+    t = await start()
+    const anonymous = await body(await t.request('GET', '/admin/api/session'))
+    expect(anonymous).toMatchObject({ user: null, site: { name: 'TGP' } })
+
+    const boss = await login(t.user({ id: BOSS, first_name: 'Boss' }))
+    const alice = await login(t.user({ first_name: 'Alice' }))
+
+    expect(await api(alice, 'PUT', '/site', { name: '偷改' })).toMatchObject({ status: 403 })
+    expect(await api(boss, 'PUT', '/site', { name: 1 })).toMatchObject({
+      status: 400,
+      data: { error: 'bad_request' },
+    })
+    expect(await api(boss, 'PUT', '/site', { name: 'x'.repeat(33) })).toMatchObject({
+      status: 400,
+      data: { error: 'invalid_name', message: '名称最多 32 个字符' },
+    })
+    expect(await api(boss, 'PUT', '/site', { name: 'a\u0007b' })).toMatchObject({
+      status: 400,
+      data: { error: 'invalid_name' },
+    })
+
+    // 首尾空白去掉，中间连续空白合成一个；按字符计数，emoji 算一个
+    expect(await api(boss, 'PUT', '/site', { name: '  美 吉吉\n 机器人  ' })).toEqual({
+      status: 200,
+      data: { site: { name: '美 吉吉 机器人' } },
+    })
+    expect((await api(boss, 'PUT', '/site', { name: '🤖'.repeat(32) })).status).toBe(200)
+    expect((await api(alice, 'GET', '/session')).data.site).toEqual({ name: '🤖'.repeat(32) })
+
+    // 存在数据库里：连同一个数据库的其他实例也能读到
+    expect(await new SiteSettings(t.platform.storage, () => t.time).get()).toEqual({ name: '🤖'.repeat(32) })
+
+    expect(await api(boss, 'PUT', '/site', { name: '   ' })).toEqual({
+      status: 200,
+      data: { site: { name: 'TGP' } },
+    })
   })
 })

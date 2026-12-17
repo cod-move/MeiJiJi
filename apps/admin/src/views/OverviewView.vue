@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { api, type Overview } from '../api'
 import { duration, errorText, t } from '../i18n'
-import { botLabel } from '../session'
+import { botLabel, session } from '../session'
 
 const route = useRoute()
 const bot = computed(() => String(route.params.bot))
@@ -20,6 +20,31 @@ async function load() {
   }
 }
 watch(bot, load, { immediate: true })
+
+/* 平台名称 */
+const NAME_MAX = 32
+const DEFAULT_NAME = 'TGP'
+const siteName = ref(session.site.name)
+const siteBusy = ref(false)
+const siteError = ref('')
+const siteSaved = ref(false)
+const siteDirty = computed(() => siteName.value.trim() !== session.site.name)
+
+async function saveSite() {
+  siteBusy.value = true
+  siteError.value = ''
+  siteSaved.value = false
+  try {
+    const { site } = await api.setSiteName(siteName.value)
+    session.site = site
+    siteName.value = site.name
+    siteSaved.value = true
+  } catch (err) {
+    siteError.value = errorText(err)
+  } finally {
+    siteBusy.value = false
+  }
+}
 </script>
 
 <template>
@@ -47,6 +72,30 @@ watch(bot, load, { immediate: true })
           <strong class="stat-value ellipsis">{{ data.ai.model ?? t('overview.aiOff') }}</strong>
         </div>
       </div>
+      <section class="panel site-panel">
+        <div class="panel-head">
+          <h2>{{ t('site.title') }}</h2>
+          <p class="muted small">{{ t('site.hint') }}</p>
+        </div>
+        <form class="site-form" @submit.prevent="saveSite">
+          <label for="site-name">{{ t('site.name') }}</label>
+          <div class="site-row">
+            <input
+              id="site-name"
+              v-model="siteName"
+              class="input"
+              :placeholder="DEFAULT_NAME"
+              @input="siteSaved = false"
+            />
+            <button class="btn primary" type="submit" :disabled="siteBusy || !siteDirty">
+              {{ siteBusy ? t('saving') : t('save') }}
+            </button>
+          </div>
+          <p class="muted small">{{ t('site.nameHint', { max: NAME_MAX, default: DEFAULT_NAME }) }}</p>
+          <p v-if="siteError" class="alert">{{ siteError }}</p>
+          <p v-else-if="siteSaved" class="ok small">{{ t('saved') }}</p>
+        </form>
+      </section>
       <section class="panel">
         <h2 class="panel-title">{{ t('overview.plugins') }}（{{ data.plugins.length }}）</h2>
         <table class="table">

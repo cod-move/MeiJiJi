@@ -85,7 +85,7 @@ async function loginWithTelegram() {
         <rect width="32" height="32" rx="8" fill="currentColor" />
         <path d="M7 15.5 24 9l-3 15-5.5-4-3 3 .5-4.5L20 12l-9 6z" fill="#fff" />
       </svg>
-      <h1>{{ t('login.title') }}</h1>
+      <h1>{{ t('login.title', { name: session.site.name }) }}</h1>
       <p class="muted">{{ t('login.subtitle') }}</p>
 
       <p v-if="busy" class="muted">{{ t('login.checking') }}</p>

@@ -4,6 +4,7 @@ import { Kysely } from 'kysely'
 import { type AdminMarketOptions, registerAdminApi } from './admin/api.ts'
 import { AdminAuth, LOGIN_TOKEN_TTL_MS } from './admin/auth.ts'
 import { ChatRegistry } from './admin/chats.ts'
+import { SiteSettings } from './admin/site.ts'
 import { createAiService } from './ai/index.ts'
 import { AuditLog, DEFAULT_AUDIT_RETENTION_DAYS } from './audit.ts'
 import { BotInstance, type BotOptions } from './bot-instance.ts'
@@ -136,6 +137,7 @@ export class Platform {
             secureCookie: publicUrl.startsWith('https://'),
           })
         : undefined
+    const site = admin ? new SiteSettings(this.storage, clock) : undefined
 
     const services = {
       storage: this.storage,
@@ -168,7 +170,7 @@ export class Platform {
     const ids = new Set(this.bots.map((b) => b.id))
     if (ids.size !== this.bots.length) throw new Error('Bot ID 重复，请检查 bots 配置')
 
-    if (admin && auth && chats && publicUrl) {
+    if (admin && auth && chats && site && publicUrl) {
       const widgetBot =
         admin.loginWidget === false
           ? undefined
@@ -187,6 +189,7 @@ export class Platform {
         roles: services.roles,
         chats,
         auth,
+        site,
         publicUrl,
         widgetBot,
         staticDir: admin.staticDir,

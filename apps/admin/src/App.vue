@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, watchEffect } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api } from './api'
 import { locale, setLocale, t } from './i18n'
@@ -12,6 +12,11 @@ const botId = computed(() => (typeof route.params.bot === 'string' ? route.param
 const currentBot = computed(() => session.bots.find((b) => b.id === botId.value))
 /** 群设置页属于“群组”栏目 */
 const inChat = computed(() => typeof route.params.scope === 'string' && route.params.scope !== 'global')
+
+// 会话加载前还不知道平台名称，保持 index.html 里的标题，避免先闪一下默认名称
+watchEffect(() => {
+  if (session.loaded) document.title = t('appName', { name: session.site.name })
+})
 
 function switchBot(event: Event) {
   void router.push(`/b/${(event.target as HTMLSelectElement).value}/chats`)
@@ -32,7 +37,7 @@ async function logout() {
           <rect width="32" height="32" rx="8" fill="currentColor" />
           <path d="M7 15.5 24 9l-3 15-5.5-4-3 3 .5-4.5L20 12l-9 6z" fill="#fff" />
         </svg>
-        <span>{{ t('appName') }}</span>
+        <span>{{ t('appName', { name: session.site.name }) }}</span>
       </RouterLink>
       <select v-if="session.bots.length > 1" class="bot-select" :value="botId" @change="switchBot">
         <option v-for="bot in session.bots" :key="bot.id" :value="bot.id">{{ botLabel(bot) }}</option>
