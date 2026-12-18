@@ -6,6 +6,7 @@ import {
   GrammyError,
   getDefaultPermissions,
   isChatAdmin,
+  type MeijijiContext,
   MODERATION_EVENT,
   type ModerationAction,
   type ModerationEvent,
@@ -13,13 +14,12 @@ import {
   paginate,
   parseTarget,
   type TargetUser,
-  type TgpContext,
   takeDuration,
   untilDate,
   z,
-} from '@tgp/sdk'
+} from '@meijiji/sdk'
 
-type Ctx = CommandContext<TgpContext>
+type Ctx = CommandContext<MeijijiContext>
 type Punishment = 'ban' | 'kick' | 'mute'
 
 interface WarnRecord {

@@ -1,5 +1,5 @@
 /**
- * @tgp/sdk — 插件作者只需要依赖这个包。
+ * @meijiji/sdk — 插件作者只需要依赖这个包。
  *
  * 一个插件就是一个 definePlugin({...}) 的返回值：
  * 声明元信息、配置 Schema，在 setup() 里用 grammY 的 Composer 注册处理逻辑。
@@ -43,8 +43,8 @@ export const ROLE_RANK: Readonly<Record<Role, number>> = {
   superuser: 3,
 }
 
-/** 平台挂在每个 ctx 上的请求级信息：ctx.tgp */
-export interface TgpRequest {
+/** 平台挂在每个 ctx 上的请求级信息：ctx.meijiji */
+export interface MeijijiRequest {
   /** 当前处理这条 update 的 Bot 的 ID */
   readonly botId: string
   /** 当前发送者在当前聊天中的角色（同一个 update 内只查询一次） */
@@ -59,7 +59,7 @@ export interface TgpRequest {
 }
 
 /** 插件里拿到的 ctx 类型 */
-export type TgpContext = Context & { tgp: TgpRequest }
+export type MeijijiContext = Context & { meijiji: MeijijiRequest }
 
 /* ------------------------------------------------------------------ */
 /* 插件能用的服务                                                        */
@@ -184,7 +184,7 @@ export interface CommandOptions {
   role?: Role
 }
 
-export type CommandHandler = (ctx: CommandContext<TgpContext>) => unknown
+export type CommandHandler = (ctx: CommandContext<MeijijiContext>) => unknown
 
 export interface PluginSetupContext<Cfg> {
   readonly plugin: { readonly id: string; readonly version: string }
@@ -192,7 +192,7 @@ export interface PluginSetupContext<Cfg> {
   /** 直接调用 Bot API（不经过限流队列） */
   readonly api: Api
   /** 插件的全部处理逻辑都挂在这个 Composer 上，用法与 grammY 完全相同 */
-  readonly composer: Composer<TgpContext>
+  readonly composer: Composer<MeijijiContext>
   /** 注册命令：自动做权限校验，并加入 /help 和命令菜单 */
   command(names: string | string[], handler: CommandHandler): void
   command(names: string | string[], options: CommandOptions, handler: CommandHandler): void
@@ -231,7 +231,7 @@ export interface PluginSetupContext<Cfg> {
    * 在 Web 后台展示插件在每个群里的数据（笔记、关键词、封禁记录……），可选允许删除。
    * 平台负责权限（超管或该群管理员）、分页界面和操作日志，插件只需要提供列表和删除函数。
    */
-  dataView(view: PluginDataView): void
+  dataView<F extends z.ZodObject = z.ZodObject>(view: PluginDataView<F>): void
 }
 
 /** 数据视图拒绝操作时抛出（例如没有权限），message 会显示给后台用户 */
@@ -245,7 +245,7 @@ export interface DataItem {
   values: Record<string, string | number | null>
 }
 
-export interface PluginDataView {
+export interface PluginDataView<F extends z.ZodObject = z.ZodObject> {
   /** 插件内唯一：小写字母开头，可含小写字母、数字、短横线，最多 32 个字符 */
   id: string
   title: string
@@ -270,6 +270,28 @@ export interface PluginDataView {
   remove?(chatId: number, key: string, by: { id: number; name: string }): Promise<boolean>
   /** 删除按钮的确认提示，例如“解除封禁会在联盟的所有群生效”；不填用默认提示 */
   removeConfirm?: string
+  /**
+   * 新增和编辑用的表单，写法和配置 Schema 一样（每个字段都要有默认值或 optional，用 describe 写说明）。
+   * 和 save 一起提供后，后台会显示“新增”按钮；再提供 load 就可以编辑已有的行。
+   * 富内容字段用 richMessage()，后台会显示文字、图片、按钮的编辑器。
+   */
+  form?: F
+  /** 读取一行的表单值，用于编辑；行不存在时返回 undefined */
+  load?(chatId: number, key: string): Promise<Partial<z.input<F>> | undefined>
+  /**
+   * 保存表单。key 为 null 表示新增，否则是正在编辑的行。values 已经按 form 校验过。
+   * 不能保存时抛出 DataViewError（message 会显示给后台用户）。平台会自动写操作日志。
+   * 可以返回这一行的 key（新增时用于日志）。
+   */
+  save?(
+    chatId: number,
+    key: string | null,
+    values: z.output<F>,
+    by: { id: number; name: string },
+    // biome-ignore lint/suspicious/noConfusingVoidType: 允许不返回任何值的 async 函数
+  ): Promise<string | undefined | void>
+  /** “新增”按钮的文字，例如“添加关键词”“发起抽奖”；不填显示“新增” */
+  createLabel?: string
 }
 
 /** 一种语言的文本：键 → 文本，文本里可以用 {name} 这样的变量 */
@@ -277,10 +299,10 @@ export type Messages = Record<string, string>
 
 export interface PluginI18n {
   /**
-   * 取文本并替换变量。target 传 ctx 时按 ctx.tgp.locale 选语言，也可以直接传语言标签。
+   * 取文本并替换变量。target 传 ctx 时按 ctx.meijiji.locale 选语言，也可以直接传语言标签。
    * 插件没有该语言时用默认语言（平台默认语言，或 locales 里的第一种）；仍找不到时返回 key 本身。
    */
-  t(target: TgpContext | string, key: string, params?: Record<string, string | number>): string
+  t(target: MeijijiContext | string, key: string, params?: Record<string, string | number>): string
   /** 某个聊天当前使用的语言，用于没有 ctx 的场景（如定时任务） */
   chatLocale(chatId: number): Promise<string>
   /** 插件提供了哪些语言 */
@@ -355,4 +377,5 @@ export class ConfigValidationError extends Error {
 export * from './ai.ts'
 export * from './moderation.ts'
 export * from './net.ts'
+export * from './rich.ts'
 export * from './utils.ts'

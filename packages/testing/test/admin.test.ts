@@ -2,8 +2,18 @@ import { createHash, createHmac } from 'node:crypto'
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { SiteSettings } from '@tgp/core'
-import { DataViewError, definePlugin, MODERATION_EVENT, type ModerationEvent, paginate, z } from '@tgp/sdk'
+import { SiteSettings } from '@meijiji/core'
+import {
+  DataViewError,
+  definePlugin,
+  isEmptyRich,
+  MODERATION_EVENT,
+  type ModerationEvent,
+  paginate,
+  type RichMessage,
+  richMessage,
+  z,
+} from '@meijiji/sdk'
 import type { User } from 'grammy/types'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createTestBot, TEST_BOT_INFO, type TestBot, type TestBotOptions } from '../src'
@@ -316,13 +326,15 @@ describe('插件页面', () => {
         objects: [
           {
             package: {
-              name: 'tgp-plugin-weather',
+              name: 'meijiji-plugin-weather',
               version: '1.2.0',
               description: '天气',
-              keywords: ['tgp-plugin'],
+              keywords: ['meijiji-plugin'],
             },
           },
-          { package: { name: 'tgp-plugin-demo', version: '0.1.0', links: { npm: 'https://npmjs.com/x' } } },
+          {
+            package: { name: 'meijiji-plugin-demo', version: '0.1.0', links: { npm: 'https://npmjs.com/x' } },
+          },
           { package: { name: 'Bad Name!' } },
         ],
       })
@@ -330,7 +342,7 @@ describe('插件页面', () => {
     t = await start({
       admin: {
         market: {
-          packages: { demo: { name: 'tgp-plugin-demo', version: '1.0.0' } },
+          packages: { demo: { name: 'meijiji-plugin-demo', version: '1.0.0' } },
           fetch: fakeFetch as never,
         },
       },
@@ -344,7 +356,7 @@ describe('插件页面', () => {
       expect.objectContaining({
         id: 'demo',
         name: '演示',
-        package: 'tgp-plugin-demo',
+        package: 'meijiji-plugin-demo',
         scope: ['group', 'supergroup'],
       }),
     )
@@ -354,12 +366,12 @@ describe('插件页面', () => {
     expect(found.status).toBe(200)
     expect(found.data.total).toBe(2)
     expect(found.data.items.map((i: { name: string; installed: boolean }) => [i.name, i.installed])).toEqual([
-      ['tgp-plugin-weather', false],
-      ['tgp-plugin-demo', true],
+      ['meijiji-plugin-weather', false],
+      ['meijiji-plugin-demo', true],
     ])
     const url = new URL(requests[0] as string)
     expect(url.origin + url.pathname).toBe('https://registry.npmjs.org/-/v1/search')
-    expect(url.searchParams.get('text')).toBe('keywords:tgp-plugin 天气')
+    expect(url.searchParams.get('text')).toBe('keywords:meijiji-plugin 天气')
 
     // 相同查询走缓存
     await api(cookie, 'GET', '/market?q=%E5%A4%A9%E6%B0%94')
@@ -459,6 +471,9 @@ describe('操作日志和插件数据', () => {
         ],
         removable: true,
         removeConfirm: null,
+        form: null,
+        editable: false,
+        createLabel: null,
       },
       expect.objectContaining({ id: 'readonly', removable: false }),
     ])
@@ -514,6 +529,131 @@ describe('操作日志和插件数据', () => {
     expect((await api(cookie, 'GET', `/bots/${t.instance.id}/scopes/${other.id}/audit`)).status).toBe(403)
   })
 
+  it('后台新增和编辑数据：表单校验、插件拒绝、写操作日志', async () => {
+    const replies = new Map<string, { reply: RichMessage; count: number }>()
+    const editable = definePlugin({
+      id: 'editable',
+      version: '1.0.0',
+      scope: ['group', 'supergroup'],
+      setup({ dataView }) {
+        dataView({
+          id: 'replies',
+          title: '回复',
+          createLabel: '添加回复',
+          columns: [{ key: 'word', label: '词' }],
+          list: async () => ({
+            total: replies.size,
+            items: [...replies.keys()].map((k) => ({ key: k, values: { word: k } })),
+          }),
+          form: z.object({
+            word: z.string().trim().min(1).max(10).default('').describe('词'),
+            count: z.number().int().min(1).max(5).default(1),
+            reply: richMessage().describe('回复'),
+          }),
+          async load(_chatId, key) {
+            const item = replies.get(key)
+            return item && { word: key, ...item }
+          },
+          async save(_chatId, key, values) {
+            if (values.word === 'bad') throw new DataViewError('不能用这个词')
+            if (isEmptyRich(values.reply)) throw new DataViewError('请填写回复')
+            if (key !== null) replies.delete(key)
+            replies.set(values.word, { reply: values.reply, count: values.count })
+            return values.word
+          },
+        })
+      },
+    })
+    t = await createTestBot({ plugins: [editable], superusers: [BOSS], admin: true })
+    const admin = t.user({ first_name: 'Admin' })
+    const group = t.group({ title: 'G' })
+    t.setMember(group.id, admin.id, 'administrator')
+    await t.message(group, admin, 'hello')
+    const cookie = await login(admin)
+    const base = `/bots/${t.instance.id}/scopes/${group.id}/data/editable/replies`
+
+    const views = await api(cookie, 'GET', `/bots/${t.instance.id}/scopes/${group.id}/data`)
+    const view = views.data.views[0]
+    expect(view).toMatchObject({ editable: true, createLabel: '添加回复', removable: false })
+    expect(view.form.map((f: { key: string }) => f.key)).toEqual(['word', 'count', 'reply'])
+    expect(view.form[2]).toMatchObject({ widget: 'rich-message', description: '回复' })
+
+    const defaults = await api(cookie, 'GET', `${base}/item`)
+    expect(defaults.data.values).toMatchObject({ word: '', count: 1, reply: { text: '', buttons: [] } })
+
+    const invalid = await api(cookie, 'POST', `${base}/save`, {
+      key: null,
+      values: { word: 'hi', count: 9, reply: { text: 'x', buttons: [[{ text: 'a', url: 'javascript:1' }]] } },
+    })
+    expect(invalid.status).toBe(400)
+    expect(invalid.data.error).toBe('invalid_values')
+    expect(invalid.data.issues.map((i: { path: string[] }) => i.path.join('.')).sort()).toEqual([
+      'count',
+      'reply.buttons.0.0.url',
+    ])
+    const refused = await api(cookie, 'POST', `${base}/save`, {
+      key: null,
+      values: { word: 'bad', reply: 'x' },
+    })
+    expect(refused.data).toMatchObject({ error: 'plugin_refused', message: '不能用这个词' })
+
+    const created = await api(cookie, 'POST', `${base}/save`, {
+      key: null,
+      values: { word: 'hi', reply: { text: '你好', media: { type: 'photo', file: 'PIC' } } },
+    })
+    expect(created.data).toEqual({ ok: true, key: 'hi' })
+    const item = await api(cookie, 'GET', `${base}/item?key=hi`)
+    expect(item.data.values).toMatchObject({
+      word: 'hi',
+      count: 1,
+      reply: { text: '你好', media: { file: 'PIC' } },
+    })
+    expect((await api(cookie, 'GET', `${base}/item?key=nope`)).status).toBe(404)
+
+    const updated = await api(cookie, 'POST', `${base}/save`, {
+      key: 'hi',
+      values: { word: 'hello', count: 2, reply: { text: '你好呀' } },
+    })
+    expect(updated.data.key).toBe('hello')
+    expect([...replies.keys()]).toEqual(['hello'])
+
+    const log = await api(cookie, 'GET', `/bots/${t.instance.id}/scopes/${group.id}/audit`)
+    expect(
+      log.data.entries.map((e: { action: string; detail: { key: string } }) => [e.action, e.detail.key]),
+    ).toEqual([
+      ['data.update', 'hello'],
+      ['data.create', 'hi'],
+    ])
+
+    // 别的群的管理员不能改
+    const outsider = t.user()
+    const cookie2 = await login(outsider)
+    expect(
+      (await api(cookie2, 'POST', `${base}/save`, { key: null, values: { word: 'x', reply: 'y' } })).status,
+    ).toBe(403)
+  })
+
+  it('后台上传图片：发到上传者私聊拿 file_id，然后删掉那条消息', async () => {
+    t = await start()
+    const boss = t.user({ id: BOSS, first_name: 'Boss' })
+    const cookie = await login(boss)
+    const path = `/bots/${t.instance.id}/media`
+    const data = Buffer.from('fake image').toString('base64')
+    const res = await api(cookie, 'POST', path, { type: 'photo', data, name: 'a.jpg' })
+    expect(res.data).toEqual({
+      ok: true,
+      media: { type: 'photo', file: expect.stringMatching(/^uploaded-/) },
+    })
+    expect(t.lastCall('sendPhoto')).toMatchObject({ chat_id: BOSS, disable_notification: true })
+    expect(t.lastCall('deleteMessage')).toMatchObject({ chat_id: BOSS })
+
+    expect((await api(cookie, 'POST', path, { type: 'sticker', data })).status).toBe(400)
+    expect((await api(cookie, 'POST', path, { type: 'photo', data: '' })).status).toBe(400)
+    t.failOn('sendPhoto', 403, 'Forbidden: bot was blocked by the user')
+    expect((await api(cookie, 'POST', path, { type: 'photo', data })).data.error).toBe('upload_failed')
+    expect((await t.request('POST', `/admin/api${path}`, { body: { type: 'photo', data } })).status).toBe(401)
+  })
+
   it('操作日志翻页不漏掉同一毫秒的记录，超过保留期自动清理', async () => {
     t = await createTestBot({ plugins: [store], superusers: [BOSS], admin: true, auditRetentionDays: 1 })
     const boss = t.user({ id: BOSS, first_name: 'Boss' })
@@ -542,7 +682,7 @@ describe('平台设置', () => {
   it('平台名称：登录前也能读到，只有超管能改，空字符串恢复默认，多个实例共享', async () => {
     t = await start()
     const anonymous = await body(await t.request('GET', '/admin/api/session'))
-    expect(anonymous).toMatchObject({ user: null, site: { name: 'TGP' } })
+    expect(anonymous).toMatchObject({ user: null, site: { name: 'MeiJiJi' } })
 
     const boss = await login(t.user({ id: BOSS, first_name: 'Boss' }))
     const alice = await login(t.user({ first_name: 'Alice' }))
@@ -574,7 +714,7 @@ describe('平台设置', () => {
 
     expect(await api(boss, 'PUT', '/site', { name: '   ' })).toEqual({
       status: 200,
-      data: { site: { name: 'TGP' } },
+      data: { site: { name: 'MeiJiJi' } },
     })
   })
 })

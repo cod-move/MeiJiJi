@@ -23,7 +23,7 @@ watch(bot, load, { immediate: true })
 
 /* 平台名称 */
 const NAME_MAX = 32
-const DEFAULT_NAME = 'TGP'
+const DEFAULT_NAME = 'MeiJiJi'
 const siteName = ref(session.site.name)
 const siteBusy = ref(false)
 const siteError = ref('')

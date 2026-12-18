@@ -8,14 +8,14 @@ import type {
   CommandOptions,
   ConfigAccessor,
   HttpMethod,
+  MeijijiContext,
   ModerationEvent,
   PluginDataView,
   PluginHttp,
   PluginSetupContext,
   Role,
-  TgpContext,
-} from '@tgp/sdk'
-import { MODERATION_EVENT } from '@tgp/sdk'
+} from '@meijiji/sdk'
+import { MODERATION_EVENT } from '@meijiji/sdk'
 import {
   API_CONSTANTS,
   Bot,
@@ -31,7 +31,7 @@ import type { AdminUser } from './admin/auth.ts'
 import type { ChatRegistry } from './admin/chats.ts'
 import type { AuditLog } from './audit.ts'
 import { createBuiltinComposer } from './builtin.ts'
-import { CommandRegistry } from './commands.ts'
+import { CORE_PLUGIN_ID, CommandRegistry } from './commands.ts'
 import type { ConfigService } from './config.ts'
 import { EventBusImpl } from './events.ts'
 import type { HttpRouter } from './http.ts'
@@ -42,6 +42,7 @@ import type { CoreLogger } from './logger.ts'
 import { createPluginI18n } from './plugin-i18n.ts'
 import type { PluginStateService } from './plugin-state.ts'
 import { RoleResolver } from './roles.ts'
+import type { SaasService } from './saas.ts'
 import type { SchedulerService } from './scheduler.ts'
 import { type SendLimits, SendQueue } from './send-queue.ts'
 import type { Storage } from './storage/types.ts'
@@ -79,17 +80,19 @@ export interface PlatformServices {
   ai: AiService
   /** 记录 Bot 所在的群（开启 Web 后台时才有） */
   chats?: ChatRegistry
-  /** Web 后台的登录（开启时才有）：生成一次性登录链接 */
-  admin?: { loginUrl(user: AdminUser): Promise<string>; ttlMinutes: number }
+  /** Web 后台的登录（开启时才有）：生成一次性登录链接，next 是登录后要打开的页面 */
+  admin?: { loginUrl(user: AdminUser, next?: string): Promise<string>; ttlMinutes: number }
+  /** 套餐和订阅 */
+  saas: SaasService
   sendLimits?: SendLimits
-  client?: BotConfig<TgpContext>['client']
+  client?: BotConfig<MeijijiContext>['client']
   apiTransformers: readonly Transformer[]
 }
 
 /** 一个 Bot token 对应一个实例；所有插件在每个实例上各 setup 一次 */
 export class BotInstance {
   readonly id: string
-  readonly bot: Bot<TgpContext>
+  readonly bot: Bot<MeijijiContext>
   readonly events: EventBusImpl
   readonly commands: CommandRegistry
   readonly sendQueue: SendQueue
@@ -111,7 +114,7 @@ export class BotInstance {
     if (!id) throw new Error('无法从 token 推断 Bot ID，请检查 token 格式或手动指定 id')
     this.id = id
     this.logger = services.logger.child(`bot:${id}`)
-    this.bot = new Bot<TgpContext>(options.token, { botInfo: options.botInfo, client: services.client })
+    this.bot = new Bot<MeijijiContext>(options.token, { botInfo: options.botInfo, client: services.client })
     for (const transformer of services.apiTransformers) this.bot.api.config.use(transformer)
     this.bot.api.config.use(autoRetry({ maxRetryAttempts: 3, maxDelaySeconds: 60 }))
     this.events = new EventBusImpl(this.logger)
@@ -137,7 +140,10 @@ export class BotInstance {
 
   /** 按这条 update 的语言取平台内置提示的翻译函数 */
   translate(ctx: Context): Translate {
-    return translatorFor((ctx as Partial<TgpContext>).tgp?.locale, this.services.locales.defaultLocale)
+    return translatorFor(
+      (ctx as Partial<MeijijiContext>).meijiji?.locale,
+      this.services.locales.defaultLocale,
+    )
   }
 
   /** 平台和所有插件支持的语言，用于 /lang */
@@ -152,6 +158,7 @@ export class BotInstance {
     const chat = ctx.chat
     if (!chat) return !plugin.scope
     if (plugin.scope && !plugin.scope.includes(chat.type)) return false
+    if (!(await this.services.saas.allows(this.id, chat, plugin.id))) return false
     return this.services.pluginState.isEnabled(this.id, plugin, chat.id)
   }
 
@@ -165,14 +172,14 @@ export class BotInstance {
     // 同一个聊天的 update 按顺序处理（runner 默认并发处理）
     bot.use(sequentialize((ctx) => ctx.chat?.id.toString()))
 
-    // 挂上 ctx.tgp
+    // 挂上 ctx.meijiji
     bot.use(async (ctx, next) => {
       let role: Promise<Role> | undefined
       const getRole = () => {
         role ??= roles.resolve(this.id, ctx)
         return role
       }
-      ctx.tgp = {
+      ctx.meijiji = {
         botId: this.id,
         getRole,
         hasRole: async (min) => RoleResolver.atLeast(await getRole(), min),
@@ -191,25 +198,36 @@ export class BotInstance {
       await next()
     })
 
-    bot.use(
-      createBuiltinComposer({
-        botId: this.id,
-        plugins,
-        commands: this.commands,
-        config: this.services.config,
-        setEnabled: (plugin, chatId, enabled) => this.setPluginEnabled(plugin, chatId, enabled),
-        clock: this.services.clock,
-        store: createKvStore(this.services.storage, `settings:${this.id}`, this.services.clock),
-        t,
-        tr: (ctx) => this.translate(ctx),
-        locales,
-        availableLocales: this.availableLocales(plugins),
-        isActive: (plugin, ctx) => this.isActive(plugin, ctx),
-        admin: this.services.admin && {
-          ...this.services.admin,
-          noteAdmin: async (chatId, userId) => chats?.noteAdmin(this.id, chatId, userId, true),
-        },
-      }),
+    const builtin = createBuiltinComposer({
+      botId: this.id,
+      plugins,
+      commands: this.commands,
+      config: this.services.config,
+      setEnabled: (plugin, chatId, enabled) => this.setPluginEnabled(plugin, chatId, enabled),
+      clock: this.services.clock,
+      store: createKvStore(this.services.storage, `settings:${this.id}`, this.services.clock),
+      t,
+      tr: (ctx) => this.translate(ctx),
+      locales,
+      availableLocales: this.availableLocales(plugins),
+      isActive: (plugin, ctx) => this.isActive(plugin, ctx),
+      allowed: (plugin, chat) => this.services.saas.allows(this.id, chat, plugin.id),
+      saas: this.services.saas,
+      roles,
+      chats,
+      logger: this.logger,
+      admin: this.services.admin && {
+        ...this.services.admin,
+        noteAdmin: async (chatId, userId) => chats?.noteAdmin(this.id, chatId, userId, true),
+      },
+    })
+    bot.use(builtin.composer)
+    const menuFallback = builtin.menu.fallback
+    // 每小时检查套餐到期，提醒续费
+    builtin.menu.scheduleReminders(
+      this.services.scheduler.forPlugin(this.id, CORE_PLUGIN_ID, this.bot.api),
+      this.bot.api,
+      () => this.bot.botInfo.username ?? '',
     )
 
     // 优先级高的插件先处理；同优先级保持注册顺序
@@ -225,6 +243,8 @@ export class BotInstance {
         })
         .use(composer)
     }
+    // 没有插件处理的私聊 /start 显示主菜单
+    bot.use(menuFallback)
 
     await this.runInstallHooks()
   }
@@ -299,9 +319,9 @@ export class BotInstance {
 
   private async setupPlugin(
     plugin: AnyPlugin,
-  ): Promise<{ composer: Composer<TgpContext>; ctx: PluginSetupContext<Record<string, unknown>> }> {
+  ): Promise<{ composer: Composer<MeijijiContext>; ctx: PluginSetupContext<Record<string, unknown>> }> {
     const { config, scheduler, storage, clock } = this.services
-    const composer = new Composer<TgpContext>()
+    const composer = new Composer<MeijijiContext>()
     const logger = this.logger.child(plugin.id)
     const botId = this.id
 
@@ -329,7 +349,7 @@ export class BotInstance {
         this.commands.add({ name, pluginId: plugin.id, description: options.description, role })
       }
       composer.command(list, async (ctx) => {
-        if (!(await ctx.tgp.hasRole(role))) {
+        if (!(await ctx.meijiji.hasRole(role))) {
           const tr = this.translate(ctx)
           await ctx.reply(tr('error.noPermission', { role: tr(roleKey(role)) }))
           return
@@ -356,7 +376,12 @@ export class BotInstance {
       logger,
       i18n: createPluginI18n(plugin, botId, this.services.locales, logger),
       http: this.pluginHttp(plugin.id),
-      isEnabled: (chatId) => this.services.pluginState.isEnabled(botId, plugin, chatId),
+      isEnabled: async (chatId) =>
+        (await this.services.saas.allows(
+          botId,
+          { id: chatId, type: chatId > 0 ? 'private' : 'group' },
+          plugin.id,
+        )) && this.services.pluginState.isEnabled(botId, plugin, chatId),
       ai: this.services.ai,
       background: (task) => this.track(task, logger),
       db: <DB>() => {

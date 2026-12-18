@@ -2,7 +2,7 @@ import type { Clock } from '../kv.ts'
 import type { Storage } from '../storage/types.ts'
 
 /** 没有设置过时显示的平台名称 */
-export const DEFAULT_SITE_NAME = 'TGP'
+export const DEFAULT_SITE_NAME = 'MeiJiJi'
 export const SITE_NAME_MAX_LENGTH = 32
 
 export interface SiteInfo {

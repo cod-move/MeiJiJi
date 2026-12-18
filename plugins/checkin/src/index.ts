@@ -1,4 +1,5 @@
-import { definePlugin, displayName, parseTarget, z } from '@tgp/sdk'
+import { randomInt } from 'node:crypto'
+import { definePlugin, displayName, InlineKeyboard, type MeijijiContext, parseTarget, z } from '@meijiji/sdk'
 
 /** 本插件的表结构（Kysely 类型） */
 interface Tables {
@@ -35,6 +36,11 @@ export function localDay(ms: number, timeZone: string): string {
   }).format(ms)
 }
 
+/** 本次签到的基础积分：上限大于下限时在两者之间（含两端）随机，否则固定 */
+export function basePoints(min: number, max: number): number {
+  return max > min ? randomInt(min, max + 1) : min
+}
+
 /** YYYY-MM-DD 的前一天 */
 export function previousDay(day: string): string {
   const d = new Date(`${day}T00:00:00Z`)
@@ -50,7 +56,20 @@ export default definePlugin({
   scope: ['group', 'supergroup'],
 
   config: z.object({
-    points: z.number().int().min(1).max(1000).default(10).describe('每次签到获得的积分'),
+    points: z
+      .number()
+      .int()
+      .min(1)
+      .max(1000)
+      .default(10)
+      .describe('每次签到获得的积分；开启随机时是最少能得到的积分'),
+    pointsMax: z
+      .number()
+      .int()
+      .min(0)
+      .max(1000)
+      .default(0)
+      .describe('随机积分的上限：大于上面的积分时，每次签到在两者之间随机；0 表示不随机'),
     streakBonus: z.number().int().min(0).max(100).default(2).describe('连续签到每多一天额外加多少分'),
     maxBonus: z.number().int().min(0).max(1000).default(20).describe('连续签到额外积分的上限'),
     timezone: z
@@ -88,6 +107,9 @@ export default definePlugin({
   locales: {
     'zh-CN': {
       success: '✅ {name} 签到成功！获得 {gained} 积分（连续 {streak} 天）\n当前积分：{points}',
+      gainedToast: '签到成功，+{gained} 积分',
+      checkinButton: '✅ 签到',
+      rankButton: '🏆 排行',
       already: '{name} 今天已经签到过了，明天再来吧～\n当前积分：{points}，连续 {streak} 天',
       points: '{name} 当前积分：{points}\n累计签到 {days} 天，连续 {streak} 天',
       never: '{name} 还没有签到过，发送 /checkin 签到',
@@ -96,6 +118,9 @@ export default definePlugin({
     },
     en: {
       success: '✅ {name} checked in! +{gained} points ({streak}-day streak)\nTotal: {points}',
+      gainedToast: 'Checked in, +{gained} points',
+      checkinButton: '✅ Check in',
+      rankButton: '🏆 Leaderboard',
       already:
         '{name}, you have already checked in today. Come back tomorrow!\nTotal: {points}, {streak}-day streak',
       points: '{name}: {points} points\n{days} check-ins, {streak}-day streak',
@@ -105,7 +130,7 @@ export default definePlugin({
     },
   },
 
-  setup({ command, config, db: getDb, i18n, now, botId, dataView }) {
+  setup({ command, composer, config, db: getDb, i18n, now, botId, dataView }) {
     const db = getDb<Tables>()
 
     dataView({
@@ -161,20 +186,27 @@ export default definePlugin({
     const currentStreak = (row: { streak: number; last_day: string }, today: string) =>
       row.last_day === today || row.last_day === previousDay(today) ? row.streak : 0
 
-    command('checkin', { description: '每日签到领积分' }, async (ctx) => {
-      if (!ctx.from) return
+    /** 签到和排行的按钮，跟在签到结果后面，其他成员点一下就能签到 */
+    const buttons = (ctx: MeijijiContext) =>
+      new InlineKeyboard()
+        .text(i18n.t(ctx, 'checkinButton'), 'ci:go')
+        .text(i18n.t(ctx, 'rankButton'), 'ci:rank')
+
+    type CheckinResult =
+      | { ok: true; name: string; gained: number; streak: number; points: number }
+      | { ok: false; name: string; points: number; streak: number }
+
+    const checkIn = async (ctx: MeijijiContext, chatId: number): Promise<CheckinResult | undefined> => {
+      if (!ctx.from) return undefined
       const cfg = await config.get(ctx)
       const today = localDay(now(), cfg.timezone)
       const name = displayName(ctx.from)
-      const row = await findUser(ctx.chat.id, ctx.from.id)
-
-      if (row?.last_day === today) {
-        await ctx.reply(i18n.t(ctx, 'already', { name, points: row.points, streak: row.streak }))
-        return
-      }
+      const row = await findUser(chatId, ctx.from.id)
+      if (row?.last_day === today) return { ok: false, name, points: row.points, streak: row.streak }
 
       const streak = row && row.last_day === previousDay(today) ? row.streak + 1 : 1
-      const gained = cfg.points + Math.min(cfg.maxBonus, (streak - 1) * cfg.streakBonus)
+      const gained =
+        basePoints(cfg.points, cfg.pointsMax) + Math.min(cfg.maxBonus, (streak - 1) * cfg.streakBonus)
       const points = (row?.points ?? 0) + gained
       const totalDays = (row?.total_days ?? 0) + 1
 
@@ -183,7 +215,7 @@ export default definePlugin({
         .insertInto('checkin_users')
         .values({
           bot_id: botId,
-          chat_id: ctx.chat.id,
+          chat_id: chatId,
           user_id: ctx.from.id,
           name,
           points,
@@ -197,8 +229,50 @@ export default definePlugin({
             .doUpdateSet({ name, points, streak, total_days: totalDays, last_day: today }),
         )
         .execute()
+      return { ok: true, name, gained, streak, points }
+    }
 
-      await ctx.reply(i18n.t(ctx, 'success', { name, gained, streak, points }))
+    command('checkin', { description: '每日签到领积分' }, async (ctx) => {
+      const result = await checkIn(ctx, ctx.chat.id)
+      if (!result) return
+      const text = result.ok
+        ? i18n.t(ctx, 'success', {
+            name: result.name,
+            gained: result.gained,
+            streak: result.streak,
+            points: result.points,
+          })
+        : i18n.t(ctx, 'already', { name: result.name, points: result.points, streak: result.streak })
+      await ctx.reply(text, { reply_markup: buttons(ctx) })
+    })
+
+    composer.callbackQuery('ci:go', async (ctx) => {
+      if (!ctx.chat) return ctx.answerCallbackQuery()
+      const result = await checkIn(ctx, ctx.chat.id)
+      if (!result) return ctx.answerCallbackQuery()
+      if (!result.ok) {
+        const text = i18n.t(ctx, 'already', {
+          name: result.name,
+          points: result.points,
+          streak: result.streak,
+        })
+        return ctx.answerCallbackQuery({ text, show_alert: true })
+      }
+      await ctx.answerCallbackQuery({ text: i18n.t(ctx, 'gainedToast', { gained: result.gained }) })
+      await ctx.reply(
+        i18n.t(ctx, 'success', {
+          name: result.name,
+          gained: result.gained,
+          streak: result.streak,
+          points: result.points,
+        }),
+        { reply_markup: buttons(ctx) },
+      )
+    })
+
+    composer.callbackQuery('ci:rank', async (ctx) => {
+      await ctx.answerCallbackQuery()
+      if (ctx.chat) await ctx.reply(await rankText(ctx, ctx.chat.id))
     })
 
     command('points', { description: '查看积分（回复某人的消息可查看对方的）' }, async (ctx) => {
@@ -217,23 +291,24 @@ export default definePlugin({
       )
     })
 
-    command('rank', { description: '本群积分排行' }, async (ctx) => {
+    const rankText = async (ctx: MeijijiContext, chatId: number) => {
       const rows = await db
         .selectFrom('checkin_users')
         .select(['name', 'points'])
         .where('bot_id', '=', botId)
-        .where('chat_id', '=', ctx.chat.id)
+        .where('chat_id', '=', chatId)
         .orderBy('points', 'desc')
         .orderBy('total_days', 'desc')
         .limit(10)
         .execute()
-      if (rows.length === 0) {
-        await ctx.reply(i18n.t(ctx, 'rankEmpty'))
-        return
-      }
+      if (rows.length === 0) return i18n.t(ctx, 'rankEmpty')
       const medals = ['🥇', '🥈', '🥉']
       const lines = rows.map((r, i) => `${medals[i] ?? `${i + 1}.`} ${r.name} — ${r.points}`)
-      await ctx.reply(`${i18n.t(ctx, 'rankTitle')}\n${lines.join('\n')}`)
+      return `${i18n.t(ctx, 'rankTitle')}\n${lines.join('\n')}`
+    }
+
+    command('rank', { description: '本群积分排行' }, async (ctx) => {
+      await ctx.reply(await rankText(ctx, ctx.chat.id))
     })
   },
 })

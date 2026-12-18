@@ -6,7 +6,7 @@ export default defineConfig(({ mode }) => ({
     include: ['packages/*/test/**/*.test.ts', 'plugins/*/test/**/*.test.ts'],
     ...(mode === 'pg'
       ? {
-          env: { TGP_TEST_DB: 'pglite' },
+          env: { MEIJIJI_TEST_DB: 'pglite' },
           // 每个测试文件要启动一个 PGlite，比 SQLite 慢得多
           testTimeout: 120_000,
           hookTimeout: 120_000,

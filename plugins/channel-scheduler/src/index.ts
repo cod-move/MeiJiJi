@@ -9,7 +9,7 @@ import {
   parseDuration,
   toZonedTime,
   z,
-} from '@tgp/sdk'
+} from '@meijiji/sdk'
 
 const MAX_CHANNELS = 10
 const MAX_POSTS = 50

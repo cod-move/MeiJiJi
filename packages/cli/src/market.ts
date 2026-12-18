@@ -12,11 +12,11 @@ import {
   parsePackageSpec,
   parsePluginManifest,
   searchPlugins,
-} from '@tgp/core'
+} from '@meijiji/core'
 
 /** 从 npm 安装的插件清单，服务器启动时读取 */
 export const MANIFEST_PATH = 'apps/server/plugins.json'
-const SERVER_FILTER = '@tgp/server'
+const SERVER_FILTER = '@meijiji/server'
 
 export interface MarketDeps {
   rootDir: string
@@ -56,7 +56,7 @@ export async function readManifest(rootDir: string): Promise<PluginPackage[]> {
 
 export async function writeManifest(rootDir: string, plugins: PluginPackage[]): Promise<void> {
   const content = {
-    $comment: '从 npm 安装的插件，用 pnpm tgp add / remove 管理，修改后重启生效',
+    $comment: '从 npm 安装的插件，用 pnpm meijiji add / remove 管理，修改后重启生效',
     plugins: [...plugins].sort((a, b) => a.name.localeCompare(b.name)),
   }
   await writeFile(join(rootDir, MANIFEST_PATH), `${JSON.stringify(content, null, 2)}\n`)
@@ -81,7 +81,7 @@ export async function listInstalled(rootDir: string): Promise<InstalledPlugin[]>
       const path = join(pluginsDir, dir.name, 'package.json')
       if (!existsSync(path)) continue
       const pkg = (await readJson(path)) as Record<string, unknown>
-      const id = (pkg.tgp as { id?: unknown } | undefined)?.id
+      const id = (pkg.meijiji as { id?: unknown } | undefined)?.id
       if (typeof id !== 'string') continue
       result.push({
         id,
@@ -94,7 +94,7 @@ export async function listInstalled(rootDir: string): Promise<InstalledPlugin[]>
   }
   for (const entry of await readManifest(rootDir)) {
     const pkg = await installedPackageJson(rootDir, entry.name)
-    const id = (pkg?.tgp as { id?: unknown } | undefined)?.id
+    const id = (pkg?.meijiji as { id?: unknown } | undefined)?.id
     result.push({
       id: typeof id === 'string' ? id : '?',
       name: entry.name,
@@ -123,7 +123,7 @@ export async function info(deps: MarketDeps, spec: string): Promise<PackageInfo>
 }
 
 export interface AddOptions {
-  /** 没有 tgp-plugin 关键词也安装 */
+  /** 没有 meijiji-plugin 关键词也安装 */
   force?: boolean
 }
 
@@ -138,13 +138,15 @@ export async function add(
   if (!parsed) throw new Error(`包名不合法：${spec}`)
   const manifest = await readManifest(deps.rootDir)
   if (manifest.some((p) => p.name === parsed.name)) {
-    throw new Error(`${parsed.name} 已经安装了；要升级请先 pnpm tgp remove ${parsed.name}`)
+    throw new Error(`${parsed.name} 已经安装了；要升级请先 pnpm meijiji remove ${parsed.name}`)
   }
 
   const pkg = await info(deps, spec)
   const isPlugin = pkg.keywords.includes(PLUGIN_KEYWORD) || pkg.pluginId !== undefined
   if (!isPlugin && !options.force) {
-    throw new Error(`${pkg.name} 看起来不是 tgp 插件（没有 ${PLUGIN_KEYWORD} 关键词）。确定要装请加 --force`)
+    throw new Error(
+      `${pkg.name} 看起来不是 MeiJiJi 插件（没有 ${PLUGIN_KEYWORD} 关键词）。确定要装请加 --force`,
+    )
   }
   const installed = await listInstalled(deps.rootDir)
   if (pkg.pluginId) {
@@ -164,7 +166,7 @@ export async function add(
 
   const local = await installedPackageJson(deps.rootDir, pkg.name)
   const version = String(local?.version ?? pkg.version)
-  const id = (local?.tgp as { id?: unknown } | undefined)?.id
+  const id = (local?.meijiji as { id?: unknown } | undefined)?.id
   const pluginId = typeof id === 'string' ? id : (pkg.pluginId ?? '?')
   await writeManifest(deps.rootDir, [...manifest, { name: pkg.name, version }])
   return { name: pkg.name, version, id: pluginId }

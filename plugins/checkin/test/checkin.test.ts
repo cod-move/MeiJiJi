@@ -1,6 +1,6 @@
-import { createTestBot, type TestBot } from '@tgp/testing'
+import { createTestBot, type TestBot } from '@meijiji/testing'
 import { afterEach, describe, expect, it } from 'vitest'
-import checkin, { localDay, previousDay } from '../src'
+import checkin, { basePoints, localDay, previousDay } from '../src'
 
 const HOUR = 3_600_000
 const DAY = 24 * HOUR
@@ -82,6 +82,57 @@ describe('checkin 插件', () => {
     await t.message(group, admin, '/lang en')
     await t.message(group, admin, '/checkin')
     expect(t.lastText()).toBe('✅ Admin checked in! +50 points (1-day streak)\nTotal: 50')
+  })
+})
+
+describe('随机积分和按钮', () => {
+  it('配置积分上限后在范围内随机', async () => {
+    const { group } = await setup()
+    const admin = t.user({ first_name: 'Admin' })
+    t.setMember(group.id, admin.id, 'administrator')
+    await t.message(group, admin, '/set checkin points 5')
+    await t.message(group, admin, '/set checkin pointsMax 8')
+    await t.message(group, admin, '/set checkin streakBonus 0')
+    const seen = new Set<number>()
+    for (let i = 0; i < 12; i++) {
+      const user = t.user({ first_name: `U${i}` })
+      await t.message(group, user, '/checkin')
+      const gained = Number(/获得 (\d+) 积分/.exec(t.lastText() ?? '')?.[1])
+      expect(gained).toBeGreaterThanOrEqual(5)
+      expect(gained).toBeLessThanOrEqual(8)
+      seen.add(gained)
+    }
+    expect(seen.size).toBeGreaterThan(1)
+  })
+
+  it('basePoints：上限不大于下限时固定', () => {
+    expect(basePoints(10, 0)).toBe(10)
+    expect(basePoints(10, 10)).toBe(10)
+    for (let i = 0; i < 50; i++) {
+      const v = basePoints(1, 3)
+      expect(v >= 1 && v <= 3).toBe(true)
+    }
+  })
+
+  it('点按钮签到和查看排行', async () => {
+    const { group } = await setup()
+    const alice = t.user({ first_name: 'Alice' })
+    const bob = t.user({ first_name: 'Bob' })
+    await t.message(group, alice, '/checkin')
+    expect(t.lastButtons()).toEqual(['ci:go', 'ci:rank'])
+    const id = t.lastMessageId
+
+    await t.callback(group, bob, 'ci:go', id)
+    expect(t.lastCall('answerCallbackQuery')?.text).toBe('签到成功，+10 积分')
+    expect(t.lastText()).toContain('Bob 签到成功')
+
+    await t.callback(group, bob, 'ci:go', id)
+    expect(t.lastCall('answerCallbackQuery')).toMatchObject({ show_alert: true })
+    expect(String(t.lastCall('answerCallbackQuery')?.text)).toContain('今天已经签到过了')
+
+    await t.callback(group, alice, 'ci:rank', id)
+    expect(t.lastText()).toContain('🏆 积分排行')
+    expect(t.lastText()).toContain('Alice — 10')
   })
 })
 

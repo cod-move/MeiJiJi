@@ -159,6 +159,7 @@ const show = (v: unknown) => (typeof v === 'string' ? v || '""' : JSON.stringify
         </div>
         <ConfigField
           :field="field"
+          :bot="bot"
           :model-value="draft[field.key]"
           :error="errors[field.key] || jsonErrors[field.key]"
           @update:model-value="edit(field.key, $event)"

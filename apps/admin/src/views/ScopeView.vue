@@ -86,8 +86,9 @@ async function toggle(plugin: PluginItem, enabled: boolean) {
               <span class="muted small">{{ plugin.description || plugin.id }}</span>
             </div>
             <span v-if="plugin.configurable" class="chevron" aria-hidden="true">›</span>
+            <span v-if="plugin.allowed === false" class="tag" :title="t('scope.lockedHint')">🔒 {{ t('scope.locked') }}</span>
             <ToggleSwitch
-              v-if="plugin.enabled !== null"
+              v-else-if="plugin.enabled !== null"
               :model-value="plugin.enabled"
               :disabled="busy.has(plugin.id)"
               :label="plugin.enabled ? t('scope.enabled') : t('scope.disabled')"

@@ -1,5 +1,5 @@
-import { createLogger, createPlatform } from '@tgp/core'
-import { definePlugin, isPublicAddress, type PluginHttp } from '@tgp/sdk'
+import { createLogger, createPlatform } from '@meijiji/core'
+import { definePlugin, isPublicAddress, type PluginHttp } from '@meijiji/sdk'
 import type { Transformer } from 'grammy'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createTestBot, TEST_BOT_INFO, type TestBot } from '../src'

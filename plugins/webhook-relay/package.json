@@ -1,21 +1,21 @@
 {
-  "name": "@tgp/plugin-webhook-relay",
+  "name": "@meijiji/plugin-webhook-relay",
   "version": "0.1.0",
   "description": "通过 HTTP 把消息推送到群里，支持 GitHub 事件",
   "type": "module",
   "keywords": [
-    "tgp-plugin"
+    "meijiji-plugin"
   ],
   "exports": {
     ".": "./src/index.ts"
   },
-  "tgp": {
+  "meijiji": {
     "id": "webhook-relay"
   },
   "dependencies": {
-    "@tgp/sdk": "workspace:*"
+    "@meijiji/sdk": "workspace:*"
   },
   "devDependencies": {
-    "@tgp/testing": "workspace:*"
+    "@meijiji/testing": "workspace:*"
   }
 }

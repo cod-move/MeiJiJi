@@ -1,4 +1,4 @@
-import { definePlugin, type Message, z } from '@tgp/sdk'
+import { definePlugin, type Message, z } from '@meijiji/sdk'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createTestBot, type TestBot } from '../src'
 

@@ -48,6 +48,7 @@ async function logout() {
         <template v-if="isSuperuser">
           <RouterLink :to="`/b/${botId}/s/global`">{{ t('global') }}</RouterLink>
           <RouterLink :to="`/b/${botId}/plugins`">{{ t('plugins') }}</RouterLink>
+          <RouterLink :to="`/b/${botId}/saas`">{{ t('saas.nav') }}</RouterLink>
           <RouterLink :to="`/b/${botId}/overview`">{{ t('overview') }}</RouterLink>
         </template>
       </nav>

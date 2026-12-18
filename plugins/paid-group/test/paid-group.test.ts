@@ -1,4 +1,4 @@
-import { createTestBot, type TestBot } from '@tgp/testing'
+import { createTestBot, type TestBot } from '@meijiji/testing'
 import { afterEach, describe, expect, it } from 'vitest'
 import paidGroup, {
   decodePayload,

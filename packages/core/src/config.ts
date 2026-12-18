@@ -1,4 +1,4 @@
-import { type AnyPlugin, ConfigValidationError, z } from '@tgp/sdk'
+import { type AnyPlugin, ConfigValidationError, z } from '@meijiji/sdk'
 import type { Clock } from './kv.ts'
 import type { CoreLogger } from './logger.ts'
 import type { Storage } from './storage/types.ts'

@@ -1,4 +1,4 @@
-import type { AnyPlugin } from '@tgp/sdk'
+import type { AnyPlugin } from '@meijiji/sdk'
 import type { CacheBus } from './cache-bus.ts'
 import type { Clock } from './kv.ts'
 import type { Storage } from './storage/types.ts'

@@ -1,4 +1,4 @@
-// core 不能依赖 @tgp/testing（会循环依赖），直接引用源码
+// core 不能依赖 @meijiji/testing（会循环依赖），直接引用源码
 
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { sharedPgliteStorage } from '../../testing/src/pglite'

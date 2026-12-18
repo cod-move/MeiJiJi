@@ -4,7 +4,10 @@ import {
   ConfigValidationError,
   DataViewError,
   type HttpMethod,
-} from '@tgp/sdk'
+  MEDIA_TYPES,
+  type MediaType,
+} from '@meijiji/sdk'
+import { InputFile } from 'grammy'
 import type { AuditLog } from '../audit.ts'
 import type { BotInstance } from '../bot-instance.ts'
 import type { ConfigService } from '../config.ts'
@@ -13,7 +16,8 @@ import type { CoreLogger } from '../logger.ts'
 import { type MarketSearchResult, PLUGIN_KEYWORD, type PluginPackage, searchPlugins } from '../marketplace.ts'
 import type { PluginStateService } from '../plugin-state.ts'
 import { RoleResolver } from '../roles.ts'
-import { describeSchema } from '../schema.ts'
+import { type ChatPlan, planIncludes, type SaasService } from '../saas.ts'
+import { describeObject, describeSchema, formFields } from '../schema.ts'
 import type { AdminAuth, AdminUser } from './auth.ts'
 import type { ChatRegistry, KnownChat } from './chats.ts'
 import type { SiteSettings } from './site.ts'
@@ -42,6 +46,8 @@ export interface AdminApiDeps {
   logger: CoreLogger
   /** 插件市场：哪些插件来自 npm、到哪个 registry 搜索 */
   market?: AdminMarketOptions
+  /** 套餐和订阅 */
+  saas: SaasService
 }
 
 export interface AdminMarketOptions {
@@ -61,6 +67,12 @@ export interface AdminMarketOptions {
 const MARKET_CACHE_MS = 5 * 60_000
 
 const OWNER = 'Web 后台'
+
+/** 后台上传图片、视频的大小上限（Telegram 允许 Bot 上传 50 MB，这里保守一些） */
+export const MEDIA_MAX_BYTES = 20 * 1024 * 1024
+/** 后台预览媒体的大小上限（Bot API 只能下载 20 MB 以内的文件） */
+const PREVIEW_MAX_BYTES = 20 * 1024 * 1024
+
 const BASE = '/admin/api'
 
 class ApiError extends Error {
@@ -93,9 +105,20 @@ function botInfo(bot: BotInstance) {
   }
 }
 
+/** 发送媒体后返回的消息里取出 file_id 和实际类型 */
+function fileIdOf(message: Record<string, unknown>): { type: MediaType; file: string } | null {
+  const photo = message.photo as Array<{ file_id: string }> | undefined
+  if (photo?.length) return { type: 'photo', file: (photo.at(-1) as { file_id: string }).file_id }
+  for (const type of ['animation', 'video', 'document'] as const) {
+    const media = message[type] as { file_id?: string } | undefined
+    if (media?.file_id) return { type, file: media.file_id }
+  }
+  return null
+}
+
 /** 注册 Web 后台的接口（/admin/api/...）和页面（/admin/...） */
 export function registerAdminApi(deps: AdminApiDeps): void {
-  const { router, bots, plugins, config, pluginState, audit, roles, chats, auth, site, logger } = deps
+  const { router, bots, plugins, config, pluginState, audit, roles, chats, auth, site, logger, saas } = deps
   const publicOrigin = new URL(deps.publicUrl).origin
 
   const readBody = async (req: Request): Promise<Record<string, unknown>> => {
@@ -189,17 +212,7 @@ export function registerAdminApi(deps: AdminApiDeps): void {
     const chatId = chat?.id ?? null
     const stored = await config.stored(bot.id, plugin, chatId)
     return {
-      fields: Object.entries(props).map(([key, p]) => ({
-        key,
-        type: p.type,
-        enum: p.enum,
-        description: p.description,
-        default: p.default,
-        minimum: p.minimum,
-        maximum: p.maximum,
-        minLength: p.minLength,
-        maxLength: p.maxLength,
-      })),
+      fields: formFields(props),
       values: await config.resolve(bot.id, plugin, chatId),
       /** 这一层改过的配置项 */
       overridden: Object.keys(stored).filter((k) => Object.hasOwn(props, k)),
@@ -219,6 +232,7 @@ export function registerAdminApi(deps: AdminApiDeps): void {
       user: user ? sessionUser(user) : null,
       // 登录前也要显示平台名称，所以放在公开的接口里
       site: await site.get(),
+      saas: { enabled: (await saas.settings()).enabled },
       login: {
         widget:
           widget?.userId && widget.username ? { botId: widget.userId, username: widget.username } : null,
@@ -352,10 +366,13 @@ export function registerAdminApi(deps: AdminApiDeps): void {
   authed('GET', '/bots/:bot/scopes/:scope/plugins', async (call) => {
     const bot = findBot(call.params.bot)
     const chat = await resolveScope(call, bot)
+    const current = chat ? await saas.chatPlan(bot.id, chat.id) : null
     const list = []
     for (const p of plugins) {
       const inScope = !chat || !p.scope || p.scope.includes(chat.type)
       list.push({
+        /** 当前套餐是否包含（SaaS 模式没开或者是全局配置时为 true） */
+        allowed: !current?.enabled || planIncludes(current.plan, p.id),
         id: p.id,
         name: p.name ?? p.id,
         description: p.description ?? '',
@@ -376,6 +393,8 @@ export function registerAdminApi(deps: AdminApiDeps): void {
     if (plugin.scope && !plugin.scope.includes(chat.type)) throw new ApiError(400, 'not_in_scope')
     const body = await readBody(call.req)
     if (typeof body.enabled !== 'boolean') throw new ApiError(400, 'bad_request')
+    if (body.enabled && !(await saas.allows(bot.id, chat, plugin.id)))
+      throw new ApiError(403, 'plan_required')
     await bot.setPluginEnabled(plugin, chat.id, body.enabled)
     await audit.record({
       botId: bot.id,
@@ -441,6 +460,195 @@ export function registerAdminApi(deps: AdminApiDeps): void {
     return json(await configView(bot, plugin, chat))
   })
 
+  /* ---------------- 套餐和订阅 ---------------- */
+
+  const planInfo = (current: ChatPlan) => ({
+    enabled: current.enabled,
+    plan: current.plan,
+    source: current.source,
+    subscription: current.subscription,
+    active: saas.isActive(current.subscription),
+  })
+
+  authed('GET', '/saas', async (call) => {
+    requireSuperuser(call)
+    return json({
+      settings: await saas.settings(),
+      plans: await saas.plans(),
+      plugins: plugins.map((p) => ({ id: p.id, name: p.name ?? p.id })),
+    })
+  })
+
+  const saasError = (err: unknown) => {
+    if (err instanceof RangeError) return new ApiError(400, 'invalid_saas', { message: err.message })
+    if (err && typeof err === 'object' && 'issues' in err) {
+      const issues = (err as { issues: Array<{ path: PropertyKey[]; message: string }> }).issues
+      const first = issues[0]
+      return new ApiError(400, 'invalid_saas', {
+        message: first ? `${first.path.map(String).join('.')}：${first.message}` : 'invalid',
+      })
+    }
+    return err
+  }
+
+  authed('PUT', '/saas/settings', async (call) => {
+    requireSuperuser(call)
+    const body = await readBody(call.req)
+    try {
+      const settings = await saas.updateSettings(body)
+      logger.info(`${call.user.name}（${call.user.id}）修改了套餐设置`)
+      return json({ ok: true, settings })
+    } catch (err) {
+      throw saasError(err)
+    }
+  })
+
+  authed('PUT', '/saas/plans', async (call) => {
+    requireSuperuser(call)
+    const body = await readBody(call.req)
+    if (!Array.isArray(body.plans)) throw new ApiError(400, 'bad_request')
+    try {
+      const saved = await saas.setPlans(body.plans)
+      logger.info(`${call.user.name}（${call.user.id}）修改了套餐列表（${saved.length} 个）`)
+      return json({ ok: true, plans: saved, settings: await saas.settings() })
+    } catch (err) {
+      throw saasError(err)
+    }
+  })
+
+  authed('GET', '/bots/:bot/subscriptions', async (call) => {
+    requireSuperuser(call)
+    const bot = findBot(call.params.bot)
+    const items = []
+    for (const { chatId, subscription } of await saas.listSubscriptions(bot.id)) {
+      items.push({
+        chat: (await chats.get(bot.id, chatId)) ?? { id: chatId, title: String(chatId), type: 'supergroup' },
+        subscription,
+        plan: (await saas.plan(subscription.planId)) ?? null,
+        active: saas.isActive(subscription),
+      })
+    }
+    items.sort((a, b) => (a.subscription.expiresAt ?? Infinity) - (b.subscription.expiresAt ?? Infinity))
+    return json({ items })
+  })
+
+  /** 群的套餐页：管理员都能看；试用和申请只有群主能操作，开通和取消只有超管 */
+  authed('GET', '/bots/:bot/scopes/:scope/plan', async (call) => {
+    const bot = findBot(call.params.bot)
+    const chat = await requireChat(call, bot)
+    const settings = await saas.settings()
+    const role = call.superuser
+      ? 'superuser'
+      : await roles.memberRole(bot.id, bot.bot.api, chat.id, call.user.id)
+    return json({
+      chat,
+      ...planInfo(await saas.chatPlan(bot.id, chat.id)),
+      plans: settings.enabled ? await saas.plans() : [],
+      freePlan: settings.freePlan,
+      contact: settings.contact,
+      timezone: settings.timezone,
+      trialAvailable: await saas.trialAvailable(bot.id, chat.id),
+      trialDays: settings.trialDays,
+      isCreator: RoleResolver.atLeast(role, 'creator'),
+      plugins: plugins.map((p) => ({ id: p.id, name: p.name ?? p.id })),
+    })
+  })
+
+  const recordPlan = (
+    bot: BotInstance,
+    chat: KnownChat,
+    call: Call,
+    action: string,
+    detail: Record<string, unknown>,
+  ) =>
+    audit.record({
+      botId: bot.id,
+      chatId: chat.id,
+      action,
+      source: 'web',
+      actor: { id: call.user.id, name: call.user.name },
+      target: null,
+      detail,
+    })
+
+  authed('POST', '/bots/:bot/scopes/:scope/plan/grant', async (call) => {
+    requireSuperuser(call)
+    const bot = findBot(call.params.bot)
+    const chat = await requireChat(call, bot)
+    const body = await readBody(call.req)
+    const days = body.days === null ? null : Number(body.days)
+    if (typeof body.planId !== 'string' || (days !== null && !Number.isInteger(days)))
+      throw new ApiError(400, 'bad_request')
+    try {
+      const sub = await saas.grant(bot.id, chat.id, body.planId, days, {
+        id: call.user.id,
+        name: call.user.name,
+      })
+      await recordPlan(bot, chat, call, 'plan.grant', { plan: body.planId, days, expiresAt: sub.expiresAt })
+      const plan = await saas.plan(sub.planId)
+      const until = sub.expiresAt === null ? '永久' : new Date(sub.expiresAt).toISOString().slice(0, 10)
+      await bot.bot.api
+        .sendMessage(chat.id, `🎉 本群已开通 ${plan?.name ?? sub.planId}，到期：${until}。`)
+        .catch(() => {})
+      return json({ ok: true, ...planInfo(await saas.chatPlan(bot.id, chat.id)) })
+    } catch (err) {
+      throw saasError(err)
+    }
+  })
+
+  authed('POST', '/bots/:bot/scopes/:scope/plan/cancel', async (call) => {
+    requireSuperuser(call)
+    const bot = findBot(call.params.bot)
+    const chat = await requireChat(call, bot)
+    const removed = await saas.cancel(bot.id, chat.id)
+    if (removed) await recordPlan(bot, chat, call, 'plan.cancel', {})
+    return json({ ok: true, removed, ...planInfo(await saas.chatPlan(bot.id, chat.id)) })
+  })
+
+  const requireCreator = async (call: Call, bot: BotInstance, chat: KnownChat) => {
+    if (call.superuser) return
+    const role = await roles.memberRole(bot.id, bot.bot.api, chat.id, call.user.id)
+    if (!RoleResolver.atLeast(role, 'creator')) throw new ApiError(403, 'creator_only')
+  }
+
+  authed('POST', '/bots/:bot/scopes/:scope/plan/trial', async (call) => {
+    const bot = findBot(call.params.bot)
+    const chat = await requireChat(call, bot)
+    await requireCreator(call, bot, chat)
+    const sub = await saas.startTrial(bot.id, chat.id, { id: call.user.id, name: call.user.name })
+    if (!sub) throw new ApiError(400, 'trial_unavailable')
+    await recordPlan(bot, chat, call, 'plan.trial', { plan: sub.planId, expiresAt: sub.expiresAt })
+    return json({ ok: true, ...planInfo(await saas.chatPlan(bot.id, chat.id)) })
+  })
+
+  /** 群主在网页上申请开通：私聊通知平台超管，超管点按钮开通 */
+  authed('POST', '/bots/:bot/scopes/:scope/plan/request', async (call) => {
+    const bot = findBot(call.params.bot)
+    const chat = await requireChat(call, bot)
+    await requireCreator(call, bot, chat)
+    const body = await readBody(call.req)
+    const plan = typeof body.planId === 'string' ? await saas.plan(body.planId) : undefined
+    if (!plan) throw new ApiError(400, 'bad_request')
+    let notified = 0
+    for (const id of roles.superuserIds()) {
+      const text = `📮 开通申请（来自网页后台）\n群：${chat.title}（${chat.id}）\n申请人：${call.user.name}（${call.user.id}）\n套餐：${plan.name}`
+      const keyboard = {
+        inline_keyboard: [
+          [{ text: `✅ 开通 ${plan.days} 天`, callback_data: `mj:grant:${chat.id}:${plan.id}:${plan.days}` }],
+          [{ text: '✅ 永久开通', callback_data: `mj:grant:${chat.id}:${plan.id}:0` }],
+        ],
+      }
+      try {
+        await bot.bot.api.sendMessage(id, text, { reply_markup: keyboard })
+        notified++
+      } catch (err) {
+        logger.warn(`通知超管 ${id} 失败（超管需要先私聊过 Bot）`, err)
+      }
+    }
+    await recordPlan(bot, chat, call, 'plan.request', { plan: plan.id })
+    return json({ ok: true, notified })
+  })
+
   /* ---------------- 操作日志 ---------------- */
 
   const requireChat = async (call: Call, bot: BotInstance) => {
@@ -485,6 +693,10 @@ export function registerAdminApi(deps: AdminApiDeps): void {
         columns: view.columns.map((c) => ({ key: c.key, label: c.label, type: c.type ?? 'text' })),
         removable: typeof view.remove === 'function',
         removeConfirm: view.removeConfirm ?? null,
+        /** 可以新增时是表单字段，否则为 null */
+        form: view.form && view.save ? formFields(describeObject(view.form)) : null,
+        editable: Boolean(view.form && view.save && view.load),
+        createLabel: view.createLabel ?? null,
       })),
     })
   })
@@ -541,6 +753,145 @@ export function registerAdminApi(deps: AdminApiDeps): void {
       logger.info(`${by.name}（${by.id}）在后台删除了 ${chat.title} 的 ${plugin.id}/${view.id}：${body.key}`)
     }
     return json({ ok: true, removed })
+  })
+
+  const formOf = (plugin: AnyPlugin, view: (typeof bots)[number]['dataViews'][number]['view']) => {
+    if (!view.form || !view.save) throw new ApiError(405, 'read_only')
+    return { form: view.form, save: view.save.bind(view), pluginId: plugin.id }
+  }
+
+  authed('GET', '/bots/:bot/scopes/:scope/data/:plugin/:view/item', async (call) => {
+    const bot = findBot(call.params.bot)
+    const chat = await requireChat(call, bot)
+    const { plugin, view } = findView(bot, chat, call.params.plugin, call.params.view)
+    const { form } = formOf(plugin, view)
+    const key = new URL(call.req.url).searchParams.get('key')
+    // 不带 key：新增时的默认值
+    if (key === null) return json({ values: form.parse({}) })
+    if (!view.load || !key || key.length > 256) throw new ApiError(400, 'bad_request')
+    let loaded: unknown
+    try {
+      loaded = await view.load(chat.id, key)
+    } catch (err) {
+      logger.error(`插件 ${plugin.id} 的数据视图 ${view.id} 读取时出错`, err)
+      throw new ApiError(500, 'plugin_failed')
+    }
+    if (!loaded) throw new ApiError(404, 'item_not_found')
+    const parsed = form.safeParse(loaded)
+    return json({ values: parsed.success ? parsed.data : { ...form.parse({}), ...(loaded as object) } })
+  })
+
+  authed('POST', '/bots/:bot/scopes/:scope/data/:plugin/:view/save', async (call) => {
+    const bot = findBot(call.params.bot)
+    const chat = await requireChat(call, bot)
+    const { plugin, view } = findView(bot, chat, call.params.plugin, call.params.view)
+    const { form, save } = formOf(plugin, view)
+    const body = await readBody(call.req)
+    const key = body.key ?? null
+    if (key !== null && (typeof key !== 'string' || !key || key.length > 256 || !view.load))
+      throw new ApiError(400, 'bad_request')
+    const parsed = form.safeParse(body.values ?? {})
+    if (!parsed.success) {
+      const issues = parsed.error.issues.map((i) => ({ path: i.path.map(String), message: i.message }))
+      throw new ApiError(400, 'invalid_values', { issues })
+    }
+    const by = { id: call.user.id, name: call.user.name }
+    let saved: unknown
+    try {
+      saved = await save(chat.id, key, parsed.data, by)
+    } catch (err) {
+      if (err instanceof DataViewError) throw new ApiError(400, 'plugin_refused', { message: err.message })
+      logger.error(`插件 ${plugin.id} 的数据视图 ${view.id} 保存时出错`, err)
+      throw new ApiError(500, 'plugin_failed')
+    }
+    const itemKey = typeof saved === 'string' ? saved : key
+    await audit.record({
+      botId: bot.id,
+      chatId: chat.id,
+      action: key === null ? 'data.create' : 'data.update',
+      source: 'web',
+      actor: by,
+      target: null,
+      detail: { plugin: plugin.id, view: view.id, key: itemKey },
+    })
+    logger.info(
+      `${by.name}（${by.id}）在后台${key === null ? '新增' : '修改'}了 ${chat.title} 的 ${plugin.id}/${view.id}：${itemKey ?? ''}`,
+    )
+    return json({ ok: true, key: itemKey })
+  })
+
+  /* ---------------- 媒体 ---------------- */
+
+  /**
+   * 上传图片、视频：Telegram 只能用 file_id 或公网链接发送媒体，所以先把文件发到上传者和 Bot 的私聊里，
+   * 拿到 file_id 后删掉那条消息。上传者需要先私聊过 Bot（拿登录链接时已经私聊过了）。
+   */
+  router.add(
+    'POST',
+    `${BASE}/bots/:bot/media`,
+    handle('POST', async (req, params) => {
+      const user = await auth.getSession(req)
+      if (!user) throw new ApiError(401, 'unauthorized')
+      const bot = findBot(params.bot)
+      const body = await readBody(req)
+      const type = body.type as MediaType
+      if (!MEDIA_TYPES.includes(type) || typeof body.data !== 'string') throw new ApiError(400, 'bad_request')
+      const name =
+        typeof body.name === 'string' && body.name
+          ? body.name.slice(0, 100)
+          : `upload.${type === 'photo' ? 'jpg' : 'bin'}`
+      const bytes = Buffer.from(body.data, 'base64')
+      if (bytes.length === 0) throw new ApiError(400, 'bad_request')
+      if (bytes.length > MEDIA_MAX_BYTES) throw new ApiError(413, 'too_large')
+      let message: { message_id: number }
+      try {
+        const api = bot.bot.api
+        const upload = new InputFile(bytes, name)
+        const other = { disable_notification: true }
+        message = await (type === 'photo'
+          ? api.sendPhoto(user.id, upload, other)
+          : type === 'video'
+            ? api.sendVideo(user.id, upload, other)
+            : type === 'animation'
+              ? api.sendAnimation(user.id, upload, other)
+              : api.sendDocument(user.id, upload, other))
+      } catch (err) {
+        logger.warn(`后台上传媒体失败（用户 ${user.id}）`, err)
+        throw new ApiError(400, 'upload_failed')
+      }
+      const file = fileIdOf(message as unknown as Record<string, unknown>)
+      await bot.bot.api.deleteMessage(user.id, message.message_id).catch(() => {})
+      if (!file) throw new ApiError(400, 'upload_failed')
+      // Telegram 可能把动图识别成视频、把图片当文件，按实际结果返回类型
+      return json({ ok: true, media: file })
+    }),
+    OWNER,
+    { maxBody: Math.ceil((MEDIA_MAX_BYTES * 4) / 3) + 4096 },
+  )
+
+  /** 后台预览 file_id 对应的图片（Bot 的 token 不能暴露给浏览器，所以由这里转发） */
+  authed('GET', '/bots/:bot/media/preview', async (call) => {
+    const bot = findBot(call.params.bot)
+    const fileId = new URL(call.req.url).searchParams.get('file') ?? ''
+    if (!/^[\w-]{10,200}$/.test(fileId)) throw new ApiError(400, 'bad_request')
+    try {
+      const file = await bot.bot.api.getFile(fileId)
+      if (!file.file_path || (file.file_size ?? 0) > PREVIEW_MAX_BYTES) throw new ApiError(404, 'not_found')
+      const res = await fetch(`https://api.telegram.org/file/bot${bot.bot.token}/${file.file_path}`)
+      if (!res.ok) throw new ApiError(404, 'not_found')
+      return new Response(res.body, {
+        headers: {
+          'content-type': res.headers.get('content-type') ?? 'application/octet-stream',
+          'cache-control': 'private, max-age=3600',
+          'x-content-type-options': 'nosniff',
+          'content-disposition': 'inline',
+          'content-security-policy': "default-src 'none'",
+        },
+      })
+    } catch (err) {
+      if (err instanceof ApiError) throw err
+      throw new ApiError(404, 'not_found')
+    }
   })
 
   /* ---------------- 其他 ---------------- */

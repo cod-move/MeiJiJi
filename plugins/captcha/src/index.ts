@@ -9,7 +9,7 @@ import {
   MUTED_PERMISSIONS,
   type User,
   z,
-} from '@tgp/sdk'
+} from '@meijiji/sdk'
 
 interface Pending {
   messageId: number
@@ -168,7 +168,7 @@ export default definePlugin({
       const cfg = await config.get(ctx)
       const members = ctx.message.new_chat_members
       const addedBySomeoneElse = ctx.from !== undefined && !members.some((m) => m.id === ctx.from?.id)
-      const skip = cfg.skipInvitedByAdmin && addedBySomeoneElse && (await ctx.tgp.hasRole('admin'))
+      const skip = cfg.skipInvitedByAdmin && addedBySomeoneElse && (await ctx.meijiji.hasRole('admin'))
       if (!skip) {
         for (const member of members) {
           if (!member.is_bot) await challenge(ctx.api, ctx.chat, member, cfg)
@@ -195,7 +195,7 @@ export default definePlugin({
       if (!pending) return ctx.answerCallbackQuery({ text: '这个验证已经结束了' })
 
       if (choice === 'admin') {
-        if (!(await ctx.tgp.hasRole('admin'))) {
+        if (!(await ctx.meijiji.hasRole('admin'))) {
           return ctx.answerCallbackQuery({ text: '只有管理员可以放行', show_alert: true })
         }
         await pass(ctx.api, chatId, userId, pending, { id: ctx.from.id, name: displayName(ctx.from) })

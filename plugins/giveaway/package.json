@@ -1,21 +1,21 @@
 {
-  "name": "@tgp/plugin-giveaway",
+  "name": "@meijiji/plugin-giveaway",
   "version": "0.1.0",
   "description": "群内抽奖：按钮参与，到点自动开奖，支持提前开奖、取消和重抽",
   "type": "module",
   "keywords": [
-    "tgp-plugin"
+    "meijiji-plugin"
   ],
   "exports": {
     ".": "./src/index.ts"
   },
-  "tgp": {
+  "meijiji": {
     "id": "giveaway"
   },
   "dependencies": {
-    "@tgp/sdk": "workspace:*"
+    "@meijiji/sdk": "workspace:*"
   },
   "devDependencies": {
-    "@tgp/testing": "workspace:*"
+    "@meijiji/testing": "workspace:*"
   }
 }

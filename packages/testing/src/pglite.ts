@@ -2,7 +2,7 @@ import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PGlite } from '@electric-sql/pglite'
-import { type PgPool, PostgresStorage, parseInt8 } from '@tgp/core'
+import { type PgPool, PostgresStorage, parseInt8 } from '@meijiji/core'
 
 const INT8_OID = 20
 
@@ -31,7 +31,7 @@ export function createPglite(loadDataDir?: Blob): Promise<PGlite> {
 
 /**
  * 用 PGlite 的 PostgresStorage，不需要安装数据库服务。close() 时关闭 PGlite。
- * 启动一个 PGlite 要十几秒；大量测试请用 TGP_TEST_DB=pglite，测试工具会复用实例。
+ * 启动一个 PGlite 要十几秒；大量测试请用 MEIJIJI_TEST_DB=pglite，测试工具会复用实例。
  */
 export async function createPgliteStorage(): Promise<PostgresStorage> {
   return new PostgresStorage({ pool: pglitePool(await createPglite(await cachedDataDir())) })

@@ -6,7 +6,7 @@ import {
   type ModerationAction,
   type ModerationEvent,
   z,
-} from '@tgp/sdk'
+} from '@meijiji/sdk'
 
 const ACTION_LABEL: Record<ModerationAction, string> = {
   ban: '封禁',

@@ -1,12 +1,12 @@
-import type { AnyPlugin } from '@tgp/sdk'
+import type { AnyPlugin } from '@meijiji/sdk'
 
 /** 第三方插件在 npm 上必须带的关键词，插件市场按它搜索 */
-export const PLUGIN_KEYWORD = 'tgp-plugin'
+export const PLUGIN_KEYWORD = 'meijiji-plugin'
 export const DEFAULT_REGISTRY = 'https://registry.npmjs.org'
 
 /** apps/server/plugins.json 里的一项：从 npm 安装的插件 */
 export interface PluginPackage {
-  /** npm 包名，例如 tgp-plugin-foo 或 @scope/tgp-plugin-foo */
+  /** npm 包名，例如 meijiji-plugin-foo 或 @scope/meijiji-plugin-foo */
   name: string
   /** 安装时的版本（仅用于显示） */
   version?: string
@@ -35,7 +35,7 @@ export interface PackageInfo {
   keywords: string[]
   license?: string
   homepage?: string
-  /** package.json 里的 "tgp": { "id": "..." } */
+  /** package.json 里的 "meijiji": { "id": "..." } */
   pluginId?: string
 }
 
@@ -80,7 +80,7 @@ async function getJson(fetchFn: FetchLike, url: string, timeoutMs: number): Prom
   return res.json()
 }
 
-/** 在 npm 上搜索带 tgp-plugin 关键词的包 */
+/** 在 npm 上搜索带 meijiji-plugin 关键词的包 */
 export async function searchPlugins(
   options: {
     query?: string
@@ -142,7 +142,7 @@ export async function fetchPackageInfo(
   const version = str(tags[wanted]) ?? (versions[wanted] ? wanted : undefined)
   if (!version) return undefined
   const manifest = versions[version] ?? {}
-  const tgp = (manifest.tgp ?? {}) as Record<string, unknown>
+  const meta = (manifest.meijiji ?? {}) as Record<string, unknown>
   return {
     name,
     version,
@@ -150,7 +150,7 @@ export async function fetchPackageInfo(
     keywords: strings(manifest.keywords),
     license: str(manifest.license),
     homepage: str(manifest.homepage),
-    pluginId: str(tgp.id),
+    pluginId: str(meta.id),
   }
 }
 
@@ -196,7 +196,7 @@ export async function loadPluginPackages(
       mod = await importer(pkg.name)
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err)
-      throw new Error(`加载插件包 ${pkg.name} 失败：${message}（是否已执行 pnpm tgp add ${pkg.name}？）`)
+      throw new Error(`加载插件包 ${pkg.name} 失败：${message}（是否已执行 pnpm meijiji add ${pkg.name}？）`)
     }
     const m = mod as { default?: unknown; plugin?: unknown }
     const plugin = [m?.default, (m?.default as { default?: unknown } | undefined)?.default, m?.plugin].find(

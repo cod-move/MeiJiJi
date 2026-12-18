@@ -1,4 +1,4 @@
-import { AiError, type AiProvider, type AiService } from '@tgp/sdk'
+import { AiError, type AiProvider, type AiService } from '@meijiji/sdk'
 import type { CoreLogger } from '../logger.ts'
 
 /** 单次请求的超时：思考型模型回复较慢，给足时间 */

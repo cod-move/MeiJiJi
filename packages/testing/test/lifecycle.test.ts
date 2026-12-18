@@ -1,5 +1,5 @@
-import { MemoryStorage } from '@tgp/core'
-import { definePlugin } from '@tgp/sdk'
+import { MemoryStorage } from '@meijiji/core'
+import { definePlugin } from '@meijiji/sdk'
 import { describe, expect, it } from 'vitest'
 import { createTestBot } from '../src'
 

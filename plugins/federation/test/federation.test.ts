@@ -1,5 +1,5 @@
-import admin from '@tgp/plugin-admin'
-import { createTestBot, type TestBot } from '@tgp/testing'
+import admin from '@meijiji/plugin-admin'
+import { createTestBot, type TestBot } from '@meijiji/testing'
 import { afterEach, describe, expect, it } from 'vitest'
 import federation from '../src'
 

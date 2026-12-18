@@ -1,6 +1,7 @@
 import { randomBytes, randomInt } from 'node:crypto'
 import {
   type Api,
+  DataViewError,
   definePlugin,
   displayName,
   escapeHtml,
@@ -9,7 +10,7 @@ import {
   isValidTimeZone,
   parseDuration,
   z,
-} from '@tgp/sdk'
+} from '@meijiji/sdk'
 
 type Status = 'active' | 'ended' | 'cancelled'
 
@@ -96,8 +97,8 @@ const mention = (w: Winner) => `<a href="tg://user?id=${w.id}">${escapeHtml(w.na
 export default definePlugin({
   id: 'giveaway',
   name: '抽奖',
-  version: '0.1.0',
-  description: '群内抽奖：按钮参与，到点自动开奖，支持提前开奖、取消和重抽',
+  version: '0.2.0',
+  description: '群内抽奖：按钮参与，到点自动开奖，支持提前开奖、取消和重抽；可以在后台发起',
   scope: ['group', 'supergroup'],
 
   config: z.object({
@@ -168,6 +169,10 @@ export default definePlugin({
       cancelled: '🎁 抽奖「{prize}」已被管理员取消。',
       rerollUsage: '用法：/reroll <抽奖 ID> [人数]，只能对已经结束的抽奖重抽',
       rerollNotEnded: '抽奖 {id} 还没有结束，不能重抽',
+      endButton: '🎉 开奖 {id}',
+      cancelButton: '✖ 取消 {id}',
+      adminOnly: '只有管理员可以操作',
+      gone: '这个抽奖已经结束了',
     },
     en: {
       usage:
@@ -193,10 +198,15 @@ export default definePlugin({
       cancelled: '🎁 Giveaway “{prize}” was cancelled by an admin.',
       rerollUsage: 'Usage: /reroll <giveaway ID> [count]. Only ended giveaways can be redrawn',
       rerollNotEnded: 'Giveaway {id} has not ended yet',
+      endButton: '🎉 Draw {id}',
+      cancelButton: '✖ Cancel {id}',
+      adminOnly: 'Only admins can do this',
+      gone: 'This giveaway has already ended',
     },
   },
 
   setup({
+    api,
     botId,
     command,
     composer,
@@ -251,6 +261,40 @@ export default definePlugin({
           })
         }
         return { total: Number(count), items }
+      },
+      createLabel: '发起抽奖',
+      form: z.object({
+        prize: z.string().trim().min(1).max(200).default('').describe('奖品'),
+        winners: z.number().int().min(1).max(MAX_WINNERS).default(1).describe('中奖人数'),
+        duration: z
+          .string()
+          .trim()
+          .default('1d')
+          .refine((v) => {
+            const ms = parseDuration(v)
+            return ms !== null && ms >= MIN_DURATION && ms <= MAX_DURATION
+          }, '时长写法：30m、2h、1d、1w，在 1 分钟到 30 天之间')
+          .describe('多久后开奖，例如 30m、2h、1d、1w'),
+      }),
+      async save(chatId, _key, values, by) {
+        const locale = await i18n.chatLocale(chatId)
+        const result = await start(api, chatId, locale, {
+          prize: values.prize,
+          winners: values.winners,
+          duration: parseDuration(values.duration) as number,
+          createdBy: by.id,
+        })
+        if ('error' in result)
+          throw new DataViewError(`这个群进行中的抽奖太多了（最多 ${MAX_ACTIVE} 个），请先开奖或取消一些`)
+        return result.id
+      },
+      removeConfirm: '只能取消进行中的抽奖。取消后会在群里通知，不能恢复。',
+      async remove(chatId, id) {
+        const g = await find(id, chatId)
+        if (!g) return false
+        if (g.status !== 'active') throw new DataViewError('只能取消进行中的抽奖')
+        await cancel(g, api, await i18n.chatLocale(chatId))
+        return true
       },
     })
 
@@ -382,51 +426,51 @@ export default definePlugin({
         .catch(() => {}) // 数量没变时 Telegram 会报 message is not modified
     })
 
-    command('giveaway', { description: '发起抽奖', role: 'admin' }, async (ctx) => {
-      const parsed = parseGiveawayArgs(ctx.match)
-      if ('error' in parsed) {
-        const key =
-          parsed.error === 'usage' ? 'usage' : parsed.error === 'duration' ? 'badDuration' : 'badWinners'
-        return ctx.reply(i18n.t(ctx, key))
-      }
+    /** 发起抽奖：写入数据库、在群里发参与按钮、安排开奖任务 */
+    async function start(
+      apiClient: Api,
+      chatId: number,
+      locale: string,
+      input: { prize: string; winners: number; duration: number; createdBy: number },
+    ): Promise<{ id: string } | { error: 'activeLimit' }> {
       const active = await db
         .selectFrom('giveaway_giveaways')
         .select((eb) => eb.fn.countAll().as('n'))
         .where('bot_id', '=', botId)
-        .where('chat_id', '=', ctx.chat.id)
+        .where('chat_id', '=', chatId)
         .where('status', '=', 'active')
         .executeTakeFirst()
-      if (Number(active?.n ?? 0) >= MAX_ACTIVE)
-        return ctx.reply(i18n.t(ctx, 'activeLimit', { max: MAX_ACTIVE }))
+      if (Number(active?.n ?? 0) >= MAX_ACTIVE) return { error: 'activeLimit' }
 
-      const cfg = await config.get(ctx)
+      const cfg = await config.get(chatId)
       const id = randomBytes(4).toString('hex')
-      const endsAt = now() + parsed.duration
+      const endsAt = now() + input.duration
       await db
         .insertInto('giveaway_giveaways')
         .values({
           id,
           bot_id: botId,
-          chat_id: ctx.chat.id,
+          chat_id: chatId,
           message_id: null,
-          prize: parsed.prize,
-          winners: parsed.winners,
+          prize: input.prize,
+          winners: input.winners,
           ends_at: endsAt,
-          created_by: ctx.from?.id ?? 0,
+          created_by: input.createdBy,
           status: 'active',
           job_id: null,
           winner_list: '[]',
           created_at: now(),
         })
         .execute()
-      const post = await ctx.reply(
-        i18n.t(ctx, 'post', {
-          prize: escapeHtml(parsed.prize),
-          winners: parsed.winners,
+      const post = await apiClient.sendMessage(
+        chatId,
+        i18n.t(locale, 'post', {
+          prize: escapeHtml(input.prize),
+          winners: input.winners,
           time: `${formatZonedTime(endsAt, cfg.timezone)} (${cfg.timezone})`,
           id,
         }),
-        { parse_mode: 'HTML', reply_markup: keyboard(ctx.tgp.locale, id, 0) },
+        { parse_mode: 'HTML', reply_markup: keyboard(locale, id, 0) },
       )
       const jobId = await schedule.at(endsAt, 'draw', { id })
       await db
@@ -434,6 +478,35 @@ export default definePlugin({
         .set({ message_id: post.message_id, job_id: jobId })
         .where('id', '=', id)
         .execute()
+      return { id }
+    }
+
+    /** 取消进行中的抽奖，并在群里通知 */
+    async function cancel(g: Giveaway, apiClient: Api, locale: string) {
+      await db
+        .updateTable('giveaway_giveaways')
+        .set({ status: 'cancelled', job_id: null })
+        .where('id', '=', g.id)
+        .execute()
+      if (g.job_id) await schedule.cancel(g.job_id).catch(() => {})
+      const text = i18n.t(locale, 'cancelled', { prize: escapeHtml(g.prize) })
+      if (g.message_id)
+        await apiClient.editMessageText(g.chat_id, g.message_id, text, { parse_mode: 'HTML' }).catch(() => {})
+      await apiClient.sendMessage(g.chat_id, text, { parse_mode: 'HTML' })
+    }
+
+    command('giveaway', { description: '发起抽奖', role: 'admin' }, async (ctx) => {
+      const parsed = parseGiveawayArgs(ctx.match)
+      if ('error' in parsed) {
+        const key =
+          parsed.error === 'usage' ? 'usage' : parsed.error === 'duration' ? 'badDuration' : 'badWinners'
+        return ctx.reply(i18n.t(ctx, key))
+      }
+      const result = await start(ctx.api, ctx.chat.id, ctx.meijiji.locale, {
+        ...parsed,
+        createdBy: ctx.from?.id ?? 0,
+      })
+      if ('error' in result) return ctx.reply(i18n.t(ctx, 'activeLimit', { max: MAX_ACTIVE }))
     })
 
     composer.callbackQuery(/^gw:([0-9a-f]{8})$/, async (ctx) => {
@@ -467,6 +540,16 @@ export default definePlugin({
         .orderBy('ends_at')
         .execute()
       if (list.length === 0) return ctx.reply(i18n.t(ctx, 'listEmpty'))
+      const admin = await ctx.meijiji.hasRole('admin')
+      const buttons = new InlineKeyboard()
+      if (admin) {
+        for (const g of list) {
+          buttons
+            .text(i18n.t(ctx, 'endButton', { id: g.id }), `gwa:end:${g.id}`)
+            .text(i18n.t(ctx, 'cancelButton', { id: g.id }), `gwa:cancel:${g.id}`)
+            .row()
+        }
+      }
       const lines = [i18n.t(ctx, 'list')]
       for (const g of list) {
         lines.push(
@@ -478,7 +561,22 @@ export default definePlugin({
           }),
         )
       }
-      return ctx.reply(lines.join('\n'), { parse_mode: 'HTML' })
+      return ctx.reply(lines.join('\n'), { parse_mode: 'HTML', ...(admin ? { reply_markup: buttons } : {}) })
+    })
+
+    // 管理员在 /giveaways 列表里点按钮开奖或取消
+    composer.callbackQuery(/^gwa:(end|cancel):([0-9a-f]{8})$/, async (ctx) => {
+      const chatId = ctx.chat?.id
+      if (chatId === undefined) return ctx.answerCallbackQuery()
+      if (!(await ctx.meijiji.hasRole('admin')))
+        return ctx.answerCallbackQuery({ text: i18n.t(ctx, 'adminOnly'), show_alert: true })
+      const g = await find(ctx.match[2] as string, chatId)
+      if (g?.status !== 'active')
+        return ctx.answerCallbackQuery({ text: i18n.t(ctx, 'gone'), show_alert: true })
+      await ctx.answerCallbackQuery()
+      if (ctx.match[1] === 'end') await draw(g, ctx.api)
+      else await cancel(g, ctx.api, ctx.meijiji.locale)
+      await ctx.editMessageReplyMarkup({ reply_markup: undefined }).catch(() => {})
     })
 
     command('gend', { description: '提前开奖', role: 'admin' }, async (ctx) => {
@@ -494,16 +592,7 @@ export default definePlugin({
       if (!id) return ctx.reply(i18n.t(ctx, 'idUsage', { command: 'gcancel' }))
       const g = await find(id, ctx.chat.id)
       if (g?.status !== 'active') return ctx.reply(i18n.t(ctx, 'notFound', { id }))
-      await db
-        .updateTable('giveaway_giveaways')
-        .set({ status: 'cancelled', job_id: null })
-        .where('id', '=', id)
-        .execute()
-      if (g.job_id) await schedule.cancel(g.job_id).catch(() => {})
-      const text = i18n.t(ctx, 'cancelled', { prize: escapeHtml(g.prize) })
-      if (g.message_id)
-        await ctx.api.editMessageText(ctx.chat.id, g.message_id, text, { parse_mode: 'HTML' }).catch(() => {})
-      await ctx.reply(text, { parse_mode: 'HTML' })
+      await cancel(g, ctx.api, ctx.meijiji.locale)
     })
 
     command('reroll', { description: '为已结束的抽奖重新抽取中奖者', role: 'admin' }, async (ctx) => {

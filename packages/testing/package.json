@@ -1,5 +1,5 @@
 {
-  "name": "@tgp/testing",
+  "name": "@meijiji/testing",
   "version": "0.1.0",
   "description": "插件测试工具：不连 Telegram，模拟 Update 和 Bot API",
   "license": "AGPL-3.0-only",
@@ -31,13 +31,13 @@
   "keywords": [
     "telegram",
     "bot",
-    "tgp",
+    "meijiji",
     "testing"
   ],
   "dependencies": {
     "@electric-sql/pglite": "^0.6.3",
-    "@tgp/core": "workspace:*",
-    "@tgp/sdk": "workspace:*",
+    "@meijiji/core": "workspace:*",
+    "@meijiji/sdk": "workspace:*",
     "grammy": "^1.48.0"
   }
 }

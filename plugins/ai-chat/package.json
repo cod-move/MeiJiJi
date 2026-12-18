@@ -1,21 +1,21 @@
 {
-  "name": "@tgp/plugin-ai-chat",
+  "name": "@meijiji/plugin-ai-chat",
   "version": "0.1.0",
   "description": "接入大模型：私聊直接对话，群里 @Bot 或回复 Bot 提问",
   "type": "module",
   "keywords": [
-    "tgp-plugin"
+    "meijiji-plugin"
   ],
   "exports": {
     ".": "./src/index.ts"
   },
-  "tgp": {
+  "meijiji": {
     "id": "ai-chat"
   },
   "dependencies": {
-    "@tgp/sdk": "workspace:*"
+    "@meijiji/sdk": "workspace:*"
   },
   "devDependencies": {
-    "@tgp/testing": "workspace:*"
+    "@meijiji/testing": "workspace:*"
   }
 }

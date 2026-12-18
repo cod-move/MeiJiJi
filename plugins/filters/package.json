@@ -1,21 +1,21 @@
 {
-  "name": "@tgp/plugin-filters",
+  "name": "@meijiji/plugin-filters",
   "version": "0.1.0",
   "description": "关键词自动回复",
   "type": "module",
   "keywords": [
-    "tgp-plugin"
+    "meijiji-plugin"
   ],
   "exports": {
     ".": "./src/index.ts"
   },
-  "tgp": {
+  "meijiji": {
     "id": "filters"
   },
   "dependencies": {
-    "@tgp/sdk": "workspace:*"
+    "@meijiji/sdk": "workspace:*"
   },
   "devDependencies": {
-    "@tgp/testing": "workspace:*"
+    "@meijiji/testing": "workspace:*"
   }
 }

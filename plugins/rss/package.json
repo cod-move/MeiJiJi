@@ -1,22 +1,22 @@
 {
-  "name": "@tgp/plugin-rss",
+  "name": "@meijiji/plugin-rss",
   "version": "0.1.0",
   "description": "订阅 RSS / Atom，有新内容时推送到群里",
   "type": "module",
   "keywords": [
-    "tgp-plugin"
+    "meijiji-plugin"
   ],
   "exports": {
     ".": "./src/index.ts"
   },
-  "tgp": {
+  "meijiji": {
     "id": "rss"
   },
   "dependencies": {
-    "@tgp/sdk": "workspace:*",
+    "@meijiji/sdk": "workspace:*",
     "fast-xml-parser": "^5.12.1"
   },
   "devDependencies": {
-    "@tgp/testing": "workspace:*"
+    "@meijiji/testing": "workspace:*"
   }
 }

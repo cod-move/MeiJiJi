@@ -62,20 +62,20 @@ export async function createPlugin(options: CreatePluginOptions): Promise<Create
   const files: Record<string, string> = {
     'package.json': `${JSON.stringify(
       {
-        name: `@tgp/plugin-${id}`,
+        name: `@meijiji/plugin-${id}`,
         version: '0.1.0',
         description,
         type: 'module',
-        keywords: ['tgp-plugin'],
+        keywords: ['meijiji-plugin'],
         exports: { '.': './src/index.ts' },
-        tgp: { id },
-        dependencies: { '@tgp/sdk': 'workspace:*' },
-        devDependencies: { '@tgp/testing': 'workspace:*' },
+        meijiji: { id },
+        dependencies: { '@meijiji/sdk': 'workspace:*' },
+        devDependencies: { '@meijiji/testing': 'workspace:*' },
       },
       null,
       2,
     )}\n`,
-    'src/index.ts': `import { definePlugin, z } from '@tgp/sdk'
+    'src/index.ts': `import { definePlugin, z } from '@meijiji/sdk'
 
 export default definePlugin({
   id: ${q(id)},
@@ -98,7 +98,7 @@ export default definePlugin({
   },
 })
 `,
-    [`test/${id}.test.ts`]: `import { createTestBot, type TestBot } from '@tgp/testing'
+    [`test/${id}.test.ts`]: `import { createTestBot, type TestBot } from '@meijiji/testing'
 import { afterEach, describe, expect, it } from 'vitest'
 import plugin from '../src'
 
@@ -163,12 +163,12 @@ async function registerInServer(rootDir: string, id: string): Promise<boolean> {
   let identifier = toIdentifier(id)
   if (used.has(identifier)) identifier = `${identifier}Plugin`
 
-  const importLine = `import ${identifier} from '@tgp/plugin-${id}'`
+  const importLine = `import ${identifier} from '@meijiji/plugin-${id}'`
   // 按模块名排序插入，与 Biome 的 organizeImports 一致
   const lines = list.split('\n')
   const source = (line: string) => /from '([^']+)'/.exec(line)?.[1] ?? ''
   const importIndexes = lines.flatMap((line, i) => (line.startsWith('import ') ? [i] : []))
-  const before = importIndexes.find((i) => source(lines[i] ?? '') > `@tgp/plugin-${id}`)
+  const before = importIndexes.find((i) => source(lines[i] ?? '') > `@meijiji/plugin-${id}`)
   lines.splice(before ?? (importIndexes.at(-1) ?? -1) + 1, 0, importLine)
   // 数组可能被格式化成单行或多行（多行时末尾有逗号），统一拆开后按 Biome 的规则重新排版
   const names = [
@@ -185,7 +185,7 @@ async function registerInServer(rootDir: string, id: string): Promise<boolean> {
 
   const pkg = JSON.parse(await readFile(pkgPath, 'utf8')) as { dependencies?: Record<string, string> }
   pkg.dependencies = Object.fromEntries(
-    Object.entries({ ...pkg.dependencies, [`@tgp/plugin-${id}`]: 'workspace:*' }).sort(([a], [b]) =>
+    Object.entries({ ...pkg.dependencies, [`@meijiji/plugin-${id}`]: 'workspace:*' }).sort(([a], [b]) =>
       a.localeCompare(b),
     ),
   )

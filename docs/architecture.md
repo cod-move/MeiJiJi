@@ -1,7 +1,7 @@
 # 架构设计（TypeScript + grammY）
 
 > 状态：草案 v0.1 · 2026-12-16
-> 项目代号暂用 `tgp`（包名 `@tgp/*`），正式名称待定。
+> 项目名 MeiJiJi，npm 包名 `@meijiji/*`（早期代号 tgp，数据库表 `_tgp_*` 等内部标识沿用这个代号）。
 
 ## 1. 设计目标
 
@@ -33,7 +33,7 @@ packages/
   core/         运行时：Bot 管理、插件加载、路由网关、权限、配置、调度、发送队列、事件总线
   storage/      （已并入 core/src/storage）SQLite 存储、Kysely 方言、KV 存储
   testing/      模拟 Update 和 Bot API，给插件写单元测试用
-  cli/          tgp create-plugin / tgp dev / tgp build
+  cli/          create-plugin 脚手架、meijiji 插件市场命令
   web/          （已改为 apps/admin）管理后台
 plugins/        官方插件（每个插件一个包，和第三方插件的写法完全一样）
   admin/  captcha/  welcome/  antispam/  filters/  notes/  logger/ ...
@@ -42,7 +42,7 @@ apps/
 docs/
 ```
 
-插件以 npm 包形式发布。约定 `package.json` 里加 `"keywords": ["tgp-plugin"]` 和一个 `"tgp"` 字段，以后的插件市场直接从 npm 索引，不需要自建仓库。
+插件以 npm 包形式发布。约定 `package.json` 里加 `"keywords": ["meijiji-plugin"]` 和一个 `"meijiji"` 字段，以后的插件市场直接从 npm 索引，不需要自建仓库。
 
 ## 4. 运行时架构
 
@@ -74,14 +74,14 @@ Telegram ──(长轮询 runner / Webhook)──▶ BotInstance (grammY Bot)
 - **按群启用插件**：网关用 grammY 的 `filter` 在中间件层判断插件是否启用，不需要重载代码，所以启用和停用是即时生效的。
 - **插件之间的处理顺序**：插件按 `priority` 排序。比如反垃圾插件优先级高，它删掉消息后不调用 `next()`（grammY 的标准写法），后面的关键词回复就不会再触发。入群这类事件型消息，处理完应调用 `next()` 继续往下传。
 - **发送队列**：所有主动推送（广播、定时发布、订阅推送）都经过 SendQueue，按全局约 30 条/秒、单群约 20 条/分钟限流；收到 429 时按 `retry_after` 等待后重试。处理 update 时的直接回复走 auto-retry 即可。
-- **热加载的边界**：Node 的 ESM 模块卸载不了，所以生产环境里，安装或升级插件需要重启进程（可以做成平滑重启）；启用、停用和改配置不用重启。开发时 `tgp dev` 用文件监听自动重启。
+- **热加载的边界**：Node 的 ESM 模块卸载不了，所以生产环境里，安装或升级插件需要重启进程（可以做成平滑重启）；启用、停用和改配置不用重启。开发时 `pnpm dev` 用文件监听自动重启。
 
 ## 5. 插件 API 设计（草案）
 
 ### 5.1 最小示例
 
 ```ts
-import { definePlugin, z } from '@tgp/sdk'
+import { definePlugin, z } from '@meijiji/sdk'
 
 export default definePlugin({
   id: 'welcome',
@@ -148,7 +148,7 @@ export default definePlugin({
 ### 5.5 测试
 
 ```ts
-import { createTestBot } from '@tgp/testing'
+import { createTestBot } from '@meijiji/testing'
 import welcome from '../src'
 
 test('新成员入群时发送欢迎语', async () => {
@@ -188,6 +188,7 @@ test('新成员入群时发送欢迎语', async () => {
 | M2          | `support`（私聊客服）、`rss`、`webhook-relay`、`channel-scheduler`、`ai-chat`，以及 Web 后台第一版             |
 | M3          | 积分签到、抽奖、Stars 付费群、联合封禁、插件市场（基于 npm 索引）                                              |
 | M4          | PostgreSQL、Docker 部署、多实例、后台操作日志和插件数据管理、开源发布准备（AGPL-3.0、CI、npm 包）              |
+| M5          | 按钮菜单、图文按钮消息、后台新增和编辑数据、套餐（SaaS 模式）                                                  |
 
 ## 10. M0 实现状态（2026-12-16）
 
@@ -209,7 +210,7 @@ test('新成员入群时发送欢迎语', async () => {
 - 生命周期钩子：`onInstall` / `onUpgrade`（平台在 `meta:<botId>` 里记录每个插件上次运行的版本）、`onStart` / `onStop`、`onEnable` / `onDisable`。卸载钩子暂不提供。
 - `pnpm create-plugin` 脚手架（`packages/cli`），生成的代码符合项目的 Biome 格式。
 
-- 多语言：每条 update 解析出 `ctx.tgp.locale`（聊天设置 → 私聊用户语言 → 平台默认），平台内置提示和插件文本都按它选择；新增 `/lang` 命令。插件用简单的键值字典（`locales` + `i18n.t`），没有采用原计划的 Fluent，好处是零依赖、插件写在一个文件里即可。目前只有 `welcome` 改成了多语言，其他插件的文本还是中文；命令菜单里的命令说明也还是单一语言。
+- 多语言：每条 update 解析出 `ctx.meijiji.locale`（聊天设置 → 私聊用户语言 → 平台默认），平台内置提示和插件文本都按它选择；新增 `/lang` 命令。插件用简单的键值字典（`locales` + `i18n.t`），没有采用原计划的 Fluent，好处是零依赖、插件写在一个文件里即可。目前只有 `welcome` 改成了多语言，其他插件的文本还是中文；命令菜单里的命令说明也还是单一语言。
 
 - 插件数据库：采用 Kysely 而不是原计划的 Drizzle，因为同一份查询和迁移代码可以同时跑在 SQLite 和 PostgreSQL 上，插件作者只写一份。实现要点：
   - SQLite 仍用 Node 内置的 `node:sqlite`，包一层适配 Kysely 自带的 SQLite 方言，不需要额外的原生驱动；KV、任务和插件表共用一个连接。
@@ -278,7 +279,7 @@ M1 已全部完成。
 - **抽奖** `giveaway`：按钮参与，`schedule.at` 到点开奖，加密安全随机数；开奖时可要求中奖者仍在群里；支持提前开奖、取消、重抽（排除之前的中奖者）。参与人数合并刷新，避免频繁编辑消息。开奖后发出 `giveaway.ended` 事件。
 - **Stars 付费群** `paid-group`：按月订阅用 `createInvoiceLink` + `subscription_period`（Telegram 规定 30 天），一次性付费用普通 XTR 账单。付款前在 `pre_checkout_query` 里核对价格和收费方式。付款后发 24 小时有效、需要申请的入群链接，只自动通过付过款的人的申请。订阅到期加宽限期后移出（封禁再立即解封，以后还能重新加入）。用户可以在私聊里取消自动续费（`editUserStarSubscription`），超管可以退款（`refundStarPayment`）。
 - **联合封禁** `federation`：联盟、成员群、联盟管理员、封禁记录四张表。封禁时逐个群执行；被封禁的人进群或发言时自动移出（“没有被封禁”的结果缓存 10 分钟）。订阅 `moderation` 事件：联盟管理员用 admin 插件的 `/ban` 永久封禁时自动同步。私聊申诉发给联盟创建者，一键解封或驳回。优先级 110，排在入群验证之前。
-- **插件市场**：npm 就是插件索引（关键词 `tgp-plugin`），不自建服务。`pnpm tgp search/info/add/remove/list` 用 pnpm 把包装进 `apps/server`，并写入 `apps/server/plugins.json`；服务启动时按清单动态 import，校验导出内容。core 新增 `marketplace` 模块（搜索、读取包信息、校验包名、加载插件包）。后台新增“插件”页面（超管）：已安装列表和 npm 搜索（服务端代为请求，缓存 5 分钟），只显示安装命令，不能在网页上安装。
+- **插件市场**：npm 就是插件索引（关键词 `meijiji-plugin`），不自建服务。`pnpm meijiji search/info/add/remove/list` 用 pnpm 把包装进 `apps/server`，并写入 `apps/server/plugins.json`；服务启动时按清单动态 import，校验导出内容。core 新增 `marketplace` 模块（搜索、读取包信息、校验包名、加载插件包）。后台新增“插件”页面（超管）：已安装列表和 npm 搜索（服务端代为请求，缓存 5 分钟），只显示安装命令，不能在网页上安装。
 - 测试工具的假 API 新增 `createInvoiceLink`、`createChatInviteLink` 的返回值。
 
 已知限制（M3 第一批）：
@@ -300,7 +301,7 @@ M1 已全部完成。
   - `/settings` 等待输入的状态、防刷屏和 webhook-relay 的限流计数、抽奖的刷新去重、后台登录按钮的防重放都改成存数据库。
   - 不用 Redis 的原因：PostgreSQL 已经是多实例的必需品，再加一个服务会让部署和测试都更复杂；平台需要的锁、计数、队列和通知 PostgreSQL 都能做，且和业务数据在同一个事务边界里。Telegram 的 update 量对单个 PostgreSQL 来说压力很小。以后真遇到瓶颈，存储接口可以换实现。
 - **后台增强**：平台表 `_tgp_audit` 记录群管操作（订阅 `MODERATION_EVENT`）和后台操作（开关插件、改配置、删除数据），保留 90 天，按时间倒序、游标分页。SDK 新增 `dataView`：插件声明列、`list` 和可选的 `remove`，后台群组页新增“数据”和“操作日志”标签。官方插件提供了笔记、关键词回复、警告记录、联盟封禁、RSS 订阅、积分榜、抽奖、付费成员八个视图。
-- **开源准备**：AGPL-3.0、CONTRIBUTING、GitHub Actions（lint、类型检查、SQLite 和 PGlite 测试、真实 PostgreSQL 驱动测试、Docker 构建）。`@tgp/sdk`、`@tgp/core`、`@tgp/testing` 可以发布到 npm：包内相对导入写 `.ts`，`tsc` 构建时改写成 `.js`，`publishConfig.exports` 指向 `dist`；工作区里仍直接用源码。
+- **开源准备**：AGPL-3.0、CONTRIBUTING、GitHub Actions（lint、类型检查、SQLite 和 PGlite 测试、真实 PostgreSQL 驱动测试、Docker 构建）。`@meijiji/sdk`、`@meijiji/core`、`@meijiji/testing` 可以发布到 npm：包内相对导入写 `.ts`，`tsc` 构建时改写成 `.js`，`publishConfig.exports` 指向 `dist`；工作区里仍直接用源码。
 - **测试**：所有测试可以在 PGlite（WASM 版 PostgreSQL）上运行（`pnpm test:pg`）；PGlite 只有一个会话，咨询锁和跨连接 NOTIFY 由 CI 里的真实 PostgreSQL 验证。
 
 已知限制（M4）：
@@ -311,6 +312,22 @@ M1 已全部完成。
 - 部分插件的 kv 数据是“读出整个对象、修改、写回”（例如笔记、关键词回复），多实例下两个管理员同时修改可能互相覆盖。
 - 没有 SQLite 到 PostgreSQL 的数据迁移工具。
 - Docker 镜像构建、真实 PostgreSQL 上的锁和 NOTIFY 只在 CI 配置里，本地没有验证过。
+
+### M5 进度（2026-12-17）
+
+- **按钮菜单**（`core/src/menu.ts`）：私聊 `/start` 是主菜单（加到群/频道的深链接、我管理的群、网页后台、套餐、帮助），群卡片能直接生成打开这个群的后台登录链接（`loginUrl(user, next)`）。Bot 被拉进群时发一条带“设置”“套餐”按钮的介绍。插件自己处理了 `/start` 时（例如客服插件）不显示主菜单：主菜单的 `/start` 注册在所有插件之后。回调前缀 `mj:`。
+- **图文按钮消息**：SDK 的 `richMessage` / `sendRich` / `richFromInput`，zod `.meta({ widget: 'rich-message' })` 让 `/settings` 和后台识别。welcome、filters、notes 改用它；旧数据（纯文字）读取时自动转换，配置键名不变。
+- **后台编辑数据**：`dataView` 新增 `form` / `load` / `save` / `createLabel`。后台接口 `GET …/item`、`POST …/save`（按表单校验），媒体上传 `POST /bots/:bot/media`（发到上传者和 Bot 的私聊换 file_id 再删除；路由可以单独设置请求体上限）和预览代理。关键词回复、笔记可以编辑，抽奖可以发起。
+- **套餐（SaaS）**：`SaasService`（`core/src/saas.ts`），数据在 kv：`saas/settings`、`saas/plans`、`saas:sub:<Bot>`（每个群一条订阅）、`saas:trial:<Bot>`（试用标记，`kvSetIfAbsent` 保证只试用一次）。15 秒内存缓存。
+  - 限制点只有两处：`BotInstance.isActive`（update 是否交给插件）和插件 ctx 的 `isEnabled`（定时任务等）。私聊不受限制。`/enable`、`/settings`、后台开关对套餐外的插件拒绝开启。
+  - 每小时的 cron 检查到期：提前 3 天提醒、到期通知各一次（订阅上记 `reminded` / `expiredNotified`，续期时清除）。
+  - 后台：超管的“套餐”页（设置、套餐编辑、已开通的群），群组页的“套餐”标签（状态、试用、申请；超管可开通和取消），插件列表显示锁定。开通、取消、试用、申请记进操作日志。
+- **其他**：签到积分支持随机范围（`points` 到 `pointsMax`），签到、排行榜、关键词列表、笔记列表、抽奖列表都带按钮。
+
+已知限制（M5）：
+- 不接入支付，超管手动开通。套餐数据在 kv 里，多实例下两个超管同时修改套餐列表可能互相覆盖。
+- 套餐缓存 15 秒，各实例独立；开通或到期后最多 15 秒生效。
+- 定时发布（channel-scheduler）和 RSS 订阅还不能在后台编辑：定时发布的数据按用户私聊保存，不属于某个群。
 
 ## 11. 待定问题
 

@@ -1,4 +1,4 @@
-import type { TgpContext } from '@tgp/sdk'
+import type { MeijijiContext } from '@meijiji/sdk'
 import type { Api, Middleware } from 'grammy'
 import type { Chat } from 'grammy/types'
 import type { Clock } from '../kv.ts'
@@ -138,7 +138,7 @@ export class ChatRegistry {
   }
 
   /** 挂在每个 Bot 上的中间件；耗时的刷新交给 background 在后台做 */
-  middleware(botId: string, background: (task: () => Promise<unknown>) => void): Middleware<TgpContext> {
+  middleware(botId: string, background: (task: () => Promise<unknown>) => void): Middleware<MeijijiContext> {
     return async (ctx, next) => {
       try {
         const update = ctx.myChatMember

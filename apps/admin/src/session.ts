@@ -8,7 +8,9 @@ export const session = reactive({
   login: { widget: null, bots: [] } as SessionInfo['login'],
   bots: [] as BotInfo[],
   /** 平台名称，由超管在概览页修改 */
-  site: { name: 'TGP' } as SiteInfo,
+  site: { name: 'MeiJiJi' } as SiteInfo,
+  /** 是否开启了套餐（SaaS 模式） */
+  saas: { enabled: false },
 })
 
 export const isSuperuser = computed(() => session.user?.superuser ?? false)
@@ -18,6 +20,7 @@ export async function loadSession(): Promise<void> {
   session.user = info.user
   session.login = info.login
   session.site = info.site
+  session.saas = info.saas ?? { enabled: false }
   session.bots = info.user ? (await api.bots()).bots : []
   session.loaded = true
 }

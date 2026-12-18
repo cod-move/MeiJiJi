@@ -1,21 +1,21 @@
 {
-  "name": "@tgp/plugin-captcha",
+  "name": "@meijiji/plugin-captcha",
   "version": "0.1.0",
   "description": "入群验证：按钮或算术题验证，超时未通过自动移出",
   "type": "module",
   "keywords": [
-    "tgp-plugin"
+    "meijiji-plugin"
   ],
   "exports": {
     ".": "./src/index.ts"
   },
-  "tgp": {
+  "meijiji": {
     "id": "captcha"
   },
   "dependencies": {
-    "@tgp/sdk": "workspace:*"
+    "@meijiji/sdk": "workspace:*"
   },
   "devDependencies": {
-    "@tgp/testing": "workspace:*"
+    "@meijiji/testing": "workspace:*"
   }
 }

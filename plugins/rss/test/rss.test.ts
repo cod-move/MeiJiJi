@@ -1,5 +1,5 @@
-import type { FetchedText } from '@tgp/sdk'
-import { createTestBot, type TestBot } from '@tgp/testing'
+import type { FetchedText } from '@meijiji/sdk'
+import { createTestBot, type TestBot } from '@meijiji/testing'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createRssPlugin, parseFeed } from '../src'
 

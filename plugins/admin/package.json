@@ -1,21 +1,21 @@
 {
-  "name": "@tgp/plugin-admin",
+  "name": "@meijiji/plugin-admin",
   "version": "0.1.0",
   "description": "群管理：封禁、踢出、禁言、警告",
   "type": "module",
   "keywords": [
-    "tgp-plugin"
+    "meijiji-plugin"
   ],
   "exports": {
     ".": "./src/index.ts"
   },
-  "tgp": {
+  "meijiji": {
     "id": "admin"
   },
   "dependencies": {
-    "@tgp/sdk": "workspace:*"
+    "@meijiji/sdk": "workspace:*"
   },
   "devDependencies": {
-    "@tgp/testing": "workspace:*"
+    "@meijiji/testing": "workspace:*"
   }
 }

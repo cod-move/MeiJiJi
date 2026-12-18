@@ -1,4 +1,4 @@
-import { definePlugin, displayName, escapeHtml, GrammyError, z } from '@tgp/sdk'
+import { definePlugin, displayName, escapeHtml, GrammyError, z } from '@meijiji/sdk'
 
 /** 同一个用户隔多久没发消息，再发时重新发一条用户信息 */
 const SESSION_GAP = 30 * 60_000

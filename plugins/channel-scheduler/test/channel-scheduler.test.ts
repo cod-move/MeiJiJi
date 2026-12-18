@@ -1,4 +1,4 @@
-import { createTestBot, TEST_BOT_INFO, type TestBot } from '@tgp/testing'
+import { createTestBot, TEST_BOT_INFO, type TestBot } from '@meijiji/testing'
 import { afterEach, describe, expect, it } from 'vitest'
 import channelScheduler, { parseScheduleArgs, parseWhen } from '../src'
 

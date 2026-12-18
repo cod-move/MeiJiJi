@@ -1,4 +1,4 @@
-import type { Logger } from '@tgp/sdk'
+import type { Logger } from '@meijiji/sdk'
 
 export type LogLevel = 'debug' | 'info' | 'warn' | 'error' | 'silent'
 
@@ -16,7 +16,7 @@ export interface LoggerOptions {
 /** 简单的控制台日志。以后可以换成 pino 等实现，只要满足 CoreLogger 接口 */
 export function createLogger(options: LoggerOptions = {}): CoreLogger {
   const threshold = LEVELS[options.level ?? 'info']
-  const name = options.name ?? 'tgp'
+  const name = options.name ?? 'meijiji'
 
   const write = (level: Exclude<LogLevel, 'silent'>, message: string, args: unknown[]) => {
     if (LEVELS[level] < threshold) return

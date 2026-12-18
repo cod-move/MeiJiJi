@@ -1,6 +1,6 @@
 # Web 管理后台
 
-Vue 3 + Vite 写的管理后台。构建出的 `dist/` 由 `@tgp/server` 在 `<PUBLIC_URL>/admin/` 提供，接口在 `packages/core/src/admin`。
+Vue 3 + Vite 写的管理后台。构建出的 `dist/` 由 `@meijiji/server` 在 `<PUBLIC_URL>/admin/` 提供，接口在 `packages/core/src/admin`。
 
 ```bash
 pnpm build:admin   # 构建到 apps/admin/dist
@@ -14,7 +14,7 @@ pnpm dev:admin     # 带热更新的开发服务器 http://localhost:5173/admin/
 - `http://localhost:8787/mock/login/alice`：只管理「技术交流群」的群管理员
 - 配合 `pnpm dev:admin` 时加上 `?to=http://localhost:5173`
 
-要连本地真实运行的平台（`pnpm dev`，需要开启 HTTP 服务），设置 `TGP_ADMIN_API=http://localhost:<HTTP_PORT>` 后再运行 `pnpm dev:admin`。
+要连本地真实运行的平台（`pnpm dev`，需要开启 HTTP 服务），设置 `MEIJIJI_ADMIN_API=http://localhost:<HTTP_PORT>` 后再运行 `pnpm dev:admin`。
 
 ## 目录
 

@@ -1,4 +1,4 @@
-import { ROLE_RANK, type Role } from '@tgp/sdk'
+import { ROLE_RANK, type Role } from '@meijiji/sdk'
 import type { Api, Context } from 'grammy'
 import type { Clock } from './kv.ts'
 import type { CoreLogger } from './logger.ts'
@@ -31,6 +31,10 @@ export class RoleResolver {
     if (ctx.msg?.sender_chat?.id === chat.id) return 'admin' // 匿名管理员
     if (userId === undefined || userId === GROUP_ANONYMOUS_BOT) return 'user'
     return this.memberRole(botId, ctx.api, chat.id, userId)
+  }
+
+  superuserIds(): number[] {
+    return [...this.superusers]
   }
 
   isSuperuser(userId: number): boolean {

@@ -44,7 +44,7 @@ async function search(more = false) {
   }
 }
 
-const installCommand = (name: string) => `pnpm tgp add ${name}`
+const installCommand = (name: string) => `pnpm meijiji add ${name}`
 
 async function copy(name: string) {
   try {
@@ -78,7 +78,7 @@ onMounted(load)
                 <strong>{{ plugin.name }}</strong>
                 <div class="muted small">{{ plugin.description }}</div>
                 <div v-if="plugin.package" class="muted small mono">
-                  {{ t('plugins.uninstall', { command: `pnpm tgp remove ${plugin.package}` }) }}
+                  {{ t('plugins.uninstall', { command: `pnpm meijiji remove ${plugin.package}` }) }}
                 </div>
               </td>
               <td class="mono muted">{{ plugin.id }}</td>

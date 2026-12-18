@@ -1,21 +1,21 @@
 {
-  "name": "@tgp/plugin-logger",
+  "name": "@meijiji/plugin-logger",
   "version": "0.1.0",
   "description": "管理日志：把所有管理操作发到指定频道或群",
   "type": "module",
   "keywords": [
-    "tgp-plugin"
+    "meijiji-plugin"
   ],
   "exports": {
     ".": "./src/index.ts"
   },
-  "tgp": {
+  "meijiji": {
     "id": "logger"
   },
   "dependencies": {
-    "@tgp/sdk": "workspace:*"
+    "@meijiji/sdk": "workspace:*"
   },
   "devDependencies": {
-    "@tgp/testing": "workspace:*"
+    "@meijiji/testing": "workspace:*"
   }
 }

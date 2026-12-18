@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { KnownChat } from '../api'
 import { t } from '../i18n'
+import { session } from '../session'
 
 defineProps<{ bot: string; chat: KnownChat | null }>()
 </script>
@@ -19,6 +20,9 @@ defineProps<{ bot: string; chat: KnownChat | null }>()
       <RouterLink :to="`/b/${bot}/s/${chat.id}`" class="tab" exact-active-class="active">{{ t('tab.plugins') }}</RouterLink>
       <RouterLink :to="`/b/${bot}/s/${chat.id}/data`" class="tab" active-class="active">{{ t('tab.data') }}</RouterLink>
       <RouterLink :to="`/b/${bot}/s/${chat.id}/audit`" class="tab" active-class="active">{{ t('tab.audit') }}</RouterLink>
+      <RouterLink v-if="session.saas.enabled" :to="`/b/${bot}/s/${chat.id}/plan`" class="tab" active-class="active">
+        {{ t('tab.plan') }}
+      </RouterLink>
     </nav>
   </header>
 </template>

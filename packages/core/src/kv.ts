@@ -1,4 +1,4 @@
-import type { KvStore, PluginKv } from '@tgp/sdk'
+import type { KvStore, PluginKv } from '@meijiji/sdk'
 import type { Storage } from './storage/types.ts'
 
 export type Clock = () => number

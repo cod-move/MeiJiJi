@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { api, type DataColumn, type DataItem, type DataViewInfo, type KnownChat } from '../api'
+import { ApiError, api, type DataColumn, type DataItem, type DataViewInfo, type KnownChat } from '../api'
 import ChatHeader from '../components/ChatHeader.vue'
+import ConfigField from '../components/ConfigField.vue'
 import { errorText, locale, t } from '../i18n'
 
 const PAGE_SIZE = 20
@@ -95,6 +96,65 @@ function cell(column: DataColumn, value: string | number | null | undefined) {
   return String(value)
 }
 
+/* ---------- 新增和编辑 ---------- */
+
+interface Editing {
+  view: DataViewInfo
+  /** null 表示新增 */
+  key: string | null
+  values: Record<string, unknown>
+  errors: Record<string, string>
+  jsonErrors: Record<string, string>
+  error: string
+  saving: boolean
+}
+const editing = ref<Editing | null>(null)
+const opening = ref(false)
+
+async function openForm(key: string | null) {
+  const view = selected.value
+  if (!view?.form) return
+  opening.value = true
+  pageError.value = ''
+  try {
+    const { values } = await api.dataItem(bot.value, scope.value, view.plugin, view.id, key)
+    editing.value = { view, key, values, errors: {}, jsonErrors: {}, error: '', saving: false }
+  } catch (err) {
+    pageError.value = errorText(err)
+  } finally {
+    opening.value = false
+  }
+}
+
+function closeForm() {
+  if (!editing.value?.saving) editing.value = null
+}
+
+async function submitForm() {
+  const form = editing.value
+  if (!form || form.saving || Object.values(form.jsonErrors).some(Boolean)) return
+  form.saving = true
+  form.error = ''
+  form.errors = {}
+  try {
+    await api.saveData(bot.value, scope.value, form.view.plugin, form.view.id, form.key, form.values)
+    editing.value = null
+    await loadPage()
+  } catch (err) {
+    if (err instanceof ApiError && err.code === 'invalid_values') {
+      form.error = t('data.invalid')
+      for (const issue of (err.data.issues as Array<{ path: string[]; message: string }>) ?? []) {
+        const field = issue.path[0]
+        if (field && !form.errors[field])
+          form.errors[field] =
+            issue.path.length > 1 ? `${issue.path.slice(1).join('.')}：${issue.message}` : issue.message
+      }
+    } else form.error = errorText(err)
+  } finally {
+    form.saving = false
+  }
+}
+
 async function remove(item: DataItem) {
   const view = selected.value
   if (!view) return
@@ -149,8 +209,11 @@ async function remove(item: DataItem) {
         <div class="data-toolbar">
           <h2>
             {{ selected.title }}
-            <span v-if="!selected.removable" class="tag">{{ t('data.readOnly') }}</span>
+            <span v-if="!selected.removable && !selected.form" class="tag">{{ t('data.readOnly') }}</span>
           </h2>
+          <button v-if="selected.form" class="btn primary" :disabled="opening" @click="openForm(null)">
+            {{ selected.createLabel || t('data.create') }}
+          </button>
           <form class="data-search" @submit.prevent="search">
             <input v-model="query" class="input data-query" type="search" :placeholder="t('data.search')" />
             <button class="btn" type="submit">{{ t('data.search') }}</button>
@@ -167,7 +230,7 @@ async function remove(item: DataItem) {
                 <th v-for="column in selected.columns" :key="column.key" :class="{ num: column.type === 'number' }">
                   {{ column.label }}
                 </th>
-                <th v-if="selected.removable" />
+                <th v-if="selected.removable || selected.editable" />
               </tr>
             </thead>
             <tbody>
@@ -179,8 +242,16 @@ async function remove(item: DataItem) {
                 >
                   {{ cell(column, item.values[column.key]) }}
                 </td>
-                <td v-if="selected.removable" class="actions">
-                  <button class="btn small danger" :disabled="removing === item.key" @click="remove(item)">
+                <td v-if="selected.removable || selected.editable" class="actions">
+                  <button v-if="selected.editable" class="btn small" :disabled="opening" @click="openForm(item.key)">
+                    {{ t('data.edit') }}
+                  </button>
+                  <button
+                    v-if="selected.removable"
+                    class="btn small danger"
+                    :disabled="removing === item.key"
+                    @click="remove(item)"
+                  >
                     {{ t('data.remove') }}
                   </button>
                 </td>
@@ -198,6 +269,39 @@ async function remove(item: DataItem) {
           </span>
         </footer>
       </section>
+    </div>
+
+    <div v-if="editing" class="modal-backdrop" @click.self="closeForm">
+      <form class="panel modal" novalidate @submit.prevent="submitForm">
+        <header class="panel-head">
+          <h2>
+            {{ t(editing.key === null ? 'data.createTitle' : 'data.editTitle', { view: editing.view.title }) }}
+          </h2>
+          <button type="button" class="btn ghost small" :aria-label="t('cancel')" @click="closeForm">×</button>
+        </header>
+        <div class="fields">
+          <div v-for="field in editing.view.form ?? []" :key="field.key" class="field">
+            <div class="field-label">
+              <label>{{ field.description || field.key }}</label>
+            </div>
+            <ConfigField
+              :field="field"
+              :bot="bot"
+              :model-value="editing.values[field.key]"
+              :error="editing.errors[field.key] || editing.jsonErrors[field.key]"
+              @update:model-value="editing.values[field.key] = $event"
+              @json-error="editing.jsonErrors[field.key] = $event"
+            />
+          </div>
+        </div>
+        <p v-if="editing.error" class="alert">{{ editing.error }}</p>
+        <div class="actions">
+          <button type="submit" class="btn primary" :disabled="editing.saving">
+            {{ editing.saving ? t('saving') : t('save') }}
+          </button>
+          <button type="button" class="btn ghost" :disabled="editing.saving" @click="closeForm">{{ t('cancel') }}</button>
+        </div>
+      </form>
     </div>
   </div>
 </template>

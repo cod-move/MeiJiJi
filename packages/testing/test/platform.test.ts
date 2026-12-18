@@ -1,5 +1,5 @@
-import { createPlatform } from '@tgp/core'
-import { definePlugin, z } from '@tgp/sdk'
+import { createPlatform } from '@meijiji/core'
+import { definePlugin, z } from '@meijiji/sdk'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createTestBot, type TestBot } from '../src'
 

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { JobContext, Scheduler } from '@tgp/sdk'
+import type { JobContext, Scheduler } from '@meijiji/sdk'
 import { Cron } from 'croner'
 import type { Api } from 'grammy'
 import type { Clock } from './kv.ts'

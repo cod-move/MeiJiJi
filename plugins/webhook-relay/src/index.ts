@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import { definePlugin, escapeHtml, GrammyError, truncate } from '@tgp/sdk'
+import { definePlugin, escapeHtml, GrammyError, truncate } from '@meijiji/sdk'
 import { formatGithubEvent } from './github'
 
 export { formatGithubEvent } from './github'

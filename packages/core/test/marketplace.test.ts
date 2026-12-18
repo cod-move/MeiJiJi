@@ -1,4 +1,4 @@
-import { definePlugin } from '@tgp/sdk'
+import { definePlugin } from '@meijiji/sdk'
 import { describe, expect, it } from 'vitest'
 import {
   fetchPackageInfo,
@@ -13,8 +13,8 @@ const plugin = definePlugin({ id: 'weather', version: '1.0.0', setup() {} })
 
 describe('插件市场工具函数', () => {
   it('包名和版本校验', () => {
-    expect(isValidPackageName('tgp-plugin-x')).toBe(true)
-    expect(isValidPackageName('@me/tgp-plugin-x')).toBe(true)
+    expect(isValidPackageName('meijiji-plugin-x')).toBe(true)
+    expect(isValidPackageName('@me/meijiji-plugin-x')).toBe(true)
     expect(isValidPackageName('Bad')).toBe(false)
     expect(isValidPackageName('a b')).toBe(false)
     expect(isValidPackageName('x;rm -rf /')).toBe(false)
@@ -32,16 +32,21 @@ describe('插件市场工具函数', () => {
       return Response.json({
         'dist-tags': { latest: '2.0.0', beta: '3.0.0-beta.1' },
         versions: {
-          '2.0.0': { description: '天气', keywords: ['tgp-plugin'], license: 'MIT', tgp: { id: 'weather' } },
+          '2.0.0': {
+            description: '天气',
+            keywords: ['meijiji-plugin'],
+            license: 'MIT',
+            meijiji: { id: 'weather' },
+          },
           '3.0.0-beta.1': { description: 'beta' },
         },
       })
     }) as never
-    expect(await fetchPackageInfo('tgp-plugin-weather', { fetch: fakeFetch })).toEqual({
-      name: 'tgp-plugin-weather',
+    expect(await fetchPackageInfo('meijiji-plugin-weather', { fetch: fakeFetch })).toEqual({
+      name: 'meijiji-plugin-weather',
       version: '2.0.0',
       description: '天气',
-      keywords: ['tgp-plugin'],
+      keywords: ['meijiji-plugin'],
       license: 'MIT',
       homepage: undefined,
       pluginId: 'weather',
@@ -78,6 +83,6 @@ describe('插件市场工具函数', () => {
       ['cjs', 'weather'],
     ])
     await expect(loadPluginPackages([{ name: 'empty' }], importer)).rejects.toThrow('没有导出插件')
-    await expect(loadPluginPackages([{ name: 'nope' }], importer)).rejects.toThrow('pnpm tgp add nope')
+    await expect(loadPluginPackages([{ name: 'nope' }], importer)).rejects.toThrow('pnpm meijiji add nope')
   })
 })

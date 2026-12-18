@@ -12,6 +12,7 @@ export interface SiteInfo {
 export interface SessionInfo {
   user: SessionUser | null
   site: SiteInfo
+  saas: { enabled: boolean }
   login: { widget: { botId: number; username: string } | null; bots: string[] }
 }
 
@@ -37,6 +38,8 @@ export interface PluginItem {
   version: string
   configurable: boolean
   inScope: boolean
+  /** 当前套餐是否包含 */
+  allowed: boolean
   /** 全局时为 null */
   enabled: boolean | null
 }
@@ -51,6 +54,23 @@ export interface ConfigField {
   maximum?: number
   minLength?: number
   maxLength?: number
+  /** rich-message：富内容消息编辑器 */
+  widget?: string
+  /** enum 选项的显示文字 */
+  labels?: Record<string, string>
+}
+
+export type MediaType = 'photo' | 'video' | 'animation' | 'document'
+export interface RichButton {
+  text: string
+  url: string
+}
+export interface RichMessage {
+  text: string
+  html: boolean
+  media: { type: MediaType; file: string } | null
+  buttons: RichButton[][]
+  preview: boolean
 }
 
 export interface ConfigView {
@@ -115,6 +135,10 @@ export interface DataViewInfo {
   columns: DataColumn[]
   removable: boolean
   removeConfirm: string | null
+  /** 可以新增时是表单字段 */
+  form: ConfigField[] | null
+  editable: boolean
+  createLabel: string | null
 }
 export interface DataItem {
   key: string
@@ -126,6 +150,58 @@ export interface DataPage {
   offset: number
   limit: number
 }
+export interface Plan {
+  id: string
+  name: string
+  description: string
+  price: string
+  days: number
+  plugins: 'all' | string[]
+}
+export interface SaasSettings {
+  enabled: boolean
+  freePlan: string | null
+  trialPlan: string | null
+  trialDays: number
+  contact: string
+  timezone: string
+}
+export interface Subscription {
+  planId: string
+  startedAt: number
+  expiresAt: number | null
+  source: 'admin' | 'trial'
+  by: { id: number; name: string }
+}
+export interface PluginRef {
+  id: string
+  name: string
+}
+export interface PlanState {
+  enabled: boolean
+  plan: Plan | null
+  source: 'subscription' | 'free' | 'none'
+  subscription: Subscription | null
+  active: boolean
+}
+export interface ChatPlanPage extends PlanState {
+  chat: KnownChat
+  plans: Plan[]
+  freePlan: string | null
+  contact: string
+  timezone: string
+  trialAvailable: boolean
+  trialDays: number
+  isCreator: boolean
+  plugins: PluginRef[]
+}
+export interface SubscriptionItem {
+  chat: KnownChat
+  subscription: Subscription
+  plan: Plan | null
+  active: boolean
+}
+
 export interface AuditEntry {
   id: string
   at: number
@@ -220,6 +296,44 @@ export const api = {
       `${scopePath(bot, scope)}/data/${enc(plugin)}/${enc(view)}/remove`,
       { key },
     ),
+  dataItem: (bot: string, scope: string, plugin: string, view: string, key: string | null) =>
+    request<{ values: Record<string, unknown> }>(
+      'GET',
+      `${scopePath(bot, scope)}/data/${enc(plugin)}/${enc(view)}/item${key === null ? '' : `?key=${enc(key)}`}`,
+    ),
+  saveData: (bot: string, scope: string, plugin: string, view: string, key: string | null, values: unknown) =>
+    request<{ key: string | null }>(
+      'POST',
+      `${scopePath(bot, scope)}/data/${enc(plugin)}/${enc(view)}/save`,
+      {
+        key,
+        values,
+      },
+    ),
+  uploadMedia: (bot: string, type: MediaType, data: string, name: string) =>
+    request<{ media: { type: MediaType; file: string } }>('POST', `/bots/${enc(bot)}/media`, {
+      type,
+      data,
+      name,
+    }),
+  mediaPreviewUrl: (bot: string, file: string) =>
+    `/admin/api/bots/${enc(bot)}/media/preview?${new URLSearchParams({ file })}`,
+  saas: () => request<{ settings: SaasSettings; plans: Plan[]; plugins: PluginRef[] }>('GET', '/saas'),
+  saveSaasSettings: (settings: Partial<SaasSettings>) =>
+    request<{ settings: SaasSettings }>('PUT', '/saas/settings', settings),
+  savePlans: (plans: Plan[]) =>
+    request<{ plans: Plan[]; settings: SaasSettings }>('PUT', '/saas/plans', { plans }),
+  subscriptions: (bot: string) =>
+    request<{ items: SubscriptionItem[] }>('GET', `/bots/${enc(bot)}/subscriptions`),
+  chatPlan: (bot: string, scope: string) => request<ChatPlanPage>('GET', `${scopePath(bot, scope)}/plan`),
+  grantPlan: (bot: string, scope: string, planId: string, days: number | null) =>
+    request<PlanState>('POST', `${scopePath(bot, scope)}/plan/grant`, { planId, days }),
+  cancelPlan: (bot: string, scope: string) =>
+    request<PlanState>('POST', `${scopePath(bot, scope)}/plan/cancel`, {}),
+  startTrial: (bot: string, scope: string) =>
+    request<PlanState>('POST', `${scopePath(bot, scope)}/plan/trial`, {}),
+  requestPlan: (bot: string, scope: string, planId: string) =>
+    request<{ notified: number }>('POST', `${scopePath(bot, scope)}/plan/request`, { planId }),
   audit: (bot: string, scope: string, cursor: string | null, action: string) => {
     const params = new URLSearchParams()
     if (cursor) params.set('cursor', cursor)

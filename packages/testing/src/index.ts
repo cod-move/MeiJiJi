@@ -1,5 +1,5 @@
 /**
- * @tgp/testing — 不连 Telegram 就能测试插件。
+ * @meijiji/testing — 不连 Telegram 就能测试插件。
  *
  * createTestBot() 会创建一个使用内存存储和假时钟的平台，拦截所有 Bot API 请求并记录下来，
  * 再提供构造 update 的辅助方法。
@@ -13,8 +13,8 @@ import {
   type Platform,
   SqliteStorage,
   type Storage,
-} from '@tgp/core'
-import type { AiProvider, AnyPlugin } from '@tgp/sdk'
+} from '@meijiji/core'
+import type { AiProvider, AnyPlugin } from '@meijiji/sdk'
 import type { Transformer } from 'grammy'
 import type { BotFullInfo, Chat, Message, MessageEntity, Update, User } from 'grammy/types'
 import { sharedPgliteStorage } from './pglite.ts'
@@ -345,6 +345,30 @@ export class TestBot {
           text: p.text,
         }
       }
+      case 'sendPhoto':
+      case 'sendVideo':
+      case 'sendAnimation':
+      case 'sendDocument': {
+        const id = ++this.messageId
+        const chatId = Number(p.chat_id)
+        const file =
+          typeof p[MEDIA_FIELD[method] as string] === 'string'
+            ? String(p[MEDIA_FIELD[method] as string])
+            : `uploaded-${id}`
+        const media = { file_id: file, file_unique_id: file }
+        const field = MEDIA_FIELD[method] as string
+        return {
+          message_id: id,
+          date: Math.floor(this.now / 1000),
+          chat:
+            chatId > 0
+              ? { id: chatId, type: 'private', first_name: 'User' }
+              : { id: chatId, type: 'supergroup', title: 'Test Group' },
+          from: TEST_BOT_INFO,
+          ...(p.caption ? { caption: p.caption } : {}),
+          [field]: field === 'photo' ? [{ ...media, width: 1, height: 1 }] : media,
+        }
+      }
       case 'copyMessage':
       case 'forwardMessage':
         return { message_id: ++this.messageId }
@@ -390,10 +414,18 @@ export class TestBot {
   }
 }
 
+/** 发送媒体的方法对应的参数名和消息字段名 */
+const MEDIA_FIELD: Record<string, string> = {
+  sendPhoto: 'photo',
+  sendVideo: 'video',
+  sendAnimation: 'animation',
+  sendDocument: 'document',
+}
+
 /** 创建测试用 Bot，并完成插件加载 */
 export async function createTestBot(options: TestBotOptions): Promise<TestBot> {
-  // TGP_TEST_DB=pglite 时默认存储换成 PostgreSQL（PGlite），用来检查插件的 SQL 在 PostgreSQL 上也能跑
-  if (!options.storage && process.env.TGP_TEST_DB === 'pglite') {
+  // MEIJIJI_TEST_DB=pglite 时默认存储换成 PostgreSQL（PGlite），用来检查插件的 SQL 在 PostgreSQL 上也能跑
+  if (!options.storage && process.env.MEIJIJI_TEST_DB === 'pglite') {
     options = { ...options, storage: await sharedPgliteStorage() }
   }
   const t = new TestBot(options)

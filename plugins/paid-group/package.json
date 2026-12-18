@@ -1,21 +1,21 @@
 {
-  "name": "@tgp/plugin-paid-group",
+  "name": "@meijiji/plugin-paid-group",
   "version": "0.1.0",
   "description": "用 Telegram Stars 付费入群，支持按月订阅和一次性付费，到期自动移出",
   "type": "module",
   "keywords": [
-    "tgp-plugin"
+    "meijiji-plugin"
   ],
   "exports": {
     ".": "./src/index.ts"
   },
-  "tgp": {
+  "meijiji": {
     "id": "paid-group"
   },
   "dependencies": {
-    "@tgp/sdk": "workspace:*"
+    "@meijiji/sdk": "workspace:*"
   },
   "devDependencies": {
-    "@tgp/testing": "workspace:*"
+    "@meijiji/testing": "workspace:*"
   }
 }

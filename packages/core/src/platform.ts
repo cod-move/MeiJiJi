@@ -1,4 +1,4 @@
-import type { AiProvider, AnyPlugin, TgpContext } from '@tgp/sdk'
+import type { AiProvider, AnyPlugin, MeijijiContext } from '@meijiji/sdk'
 import type { BotConfig, Transformer } from 'grammy'
 import { Kysely } from 'kysely'
 import { type AdminMarketOptions, registerAdminApi } from './admin/api.ts'
@@ -19,6 +19,7 @@ import { runPluginMigrations } from './migrations.ts'
 import { checkPluginLocales } from './plugin-i18n.ts'
 import { PluginStateService } from './plugin-state.ts'
 import { RoleResolver } from './roles.ts'
+import { SaasService } from './saas.ts'
 import { SchedulerService } from './scheduler.ts'
 import type { SendLimits } from './send-queue.ts'
 import { SqliteStorage } from './storage/sqlite.ts'
@@ -67,7 +68,7 @@ export interface PlatformOptions {
   /** 开启 Web 管理后台（/admin/），需要 publicUrl；正式运行还需要 http 才能访问 */
   admin?: AdminOptions
   /** grammY 客户端选项，例如使用自建 Local Bot API Server 时设置 apiRoot */
-  client?: BotConfig<TgpContext>['client']
+  client?: BotConfig<MeijijiContext>['client']
   /** 安装到每个 Bot API 客户端上的 transformer（测试时用于拦截请求） */
   apiTransformers?: Transformer[]
 }
@@ -88,6 +89,8 @@ export class Platform {
   private readonly cacheBus: CacheBus
   /** 操作日志（群管动作和后台操作） */
   readonly audit: AuditLog
+  /** 套餐和订阅（SaaS 模式） */
+  readonly saas: SaasService
   private readonly clock: Clock
   private maintenance?: NodeJS.Timeout
   // biome-ignore lint/suspicious/noExplicitAny: 平台不知道各插件的表结构
@@ -115,6 +118,7 @@ export class Platform {
     this.httpOptions = options.http
     if (options.http) this.httpServer = new HttpServer(this.http, this.logger.child('http'))
     this.cacheBus = new CacheBus(this.storage, this.logger.child('cache'))
+    this.saas = new SaasService(this.storage, clock)
     this.audit = new AuditLog(
       clock,
       this.logger.child('audit'),
@@ -156,9 +160,10 @@ export class Platform {
       webhook: options.webhook ?? false,
       ai: createAiService(options.ai, this.logger.child('ai')),
       chats,
+      saas: this.saas,
       admin: auth && {
-        loginUrl: async (user: { id: number; name: string }) =>
-          `${publicUrl}/admin/#/login?token=${await auth.createLoginToken(user)}`,
+        loginUrl: async (user: { id: number; name: string }, next?: string) =>
+          `${publicUrl}/admin/#/login?token=${await auth.createLoginToken(user)}${next ? `&next=${encodeURIComponent(next)}` : ''}`,
         ttlMinutes: LOGIN_TOKEN_TTL_MS / 60_000,
       },
       sendLimits: options.sendLimits,
@@ -198,6 +203,7 @@ export class Platform {
         startedAt: () => this.startedAt,
         logger: this.logger.child('admin'),
         market: admin.market,
+        saas: this.saas,
       })
     }
   }

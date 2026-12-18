@@ -1,5 +1,5 @@
-import { definePlugin } from '@tgp/sdk'
-import { createTestBot, type TestBot } from '@tgp/testing'
+import { definePlugin } from '@meijiji/sdk'
+import { createTestBot, type TestBot } from '@meijiji/testing'
 import { afterEach, describe, expect, it } from 'vitest'
 import giveaway, {
   GIVEAWAY_ENDED_EVENT,
@@ -148,6 +148,56 @@ describe('giveaway 插件', () => {
 })
 
 describe('工具函数', () => {
+  it('在后台发起和取消抽奖', async () => {
+    const { group, admin, ended } = await setup()
+    const view = t.instance.dataViews.find((d) => d.view.id === 'giveaways')?.view
+    if (!view?.form || !view.save || !view.remove) throw new Error('数据视图缺少表单')
+    const by = { id: admin.id, name: 'Admin' }
+
+    expect(view.form.safeParse({ prize: '奖', duration: '10s' }).success).toBe(false)
+    const values = view.form.parse({ prize: '键盘', winners: 2, duration: '2h' })
+    const id = String(await view.save(group.id, null, values, by))
+    expect(t.lastCall('sendMessage')).toMatchObject({ chat_id: group.id, parse_mode: 'HTML' })
+    expect(t.lastText()).toContain('键盘')
+    expect(t.lastButtons()).toEqual([`gw:${id}`])
+
+    const joiner = t.user({ first_name: 'J' })
+    await t.callback(group, joiner, `gw:${id}`, t.lastMessageId)
+    await t.advance(2 * HOUR)
+    expect(ended.at(-1)).toMatchObject({ id, winners: [{ name: 'J' }] })
+
+    const second = String(await view.save(group.id, null, view.form.parse({ prize: '鼠标' }), by))
+    await expect(view.remove(group.id, id, by)).rejects.toThrow('只能取消进行中的抽奖')
+    expect(await view.remove(group.id, second, by)).toBe(true)
+    expect(t.lastText()).toContain('已被管理员取消')
+  })
+
+  it('管理员在 /giveaways 列表里点按钮开奖或取消', async () => {
+    const { group, admin, ended } = await setup()
+    const { id } = await start(group, admin, '1d 1 耳机')
+    const { id: other } = await start(group, admin, '1d 1 音箱')
+    const member = t.user()
+    await t.message(group, member, '/giveaways')
+    expect(t.lastCall('sendMessage')?.reply_markup).toBeUndefined()
+    await t.message(group, admin, '/giveaways')
+    expect(t.lastButtons()).toEqual([
+      `gwa:end:${id}`,
+      `gwa:cancel:${id}`,
+      `gwa:end:${other}`,
+      `gwa:cancel:${other}`,
+    ])
+    const listId = t.lastMessageId
+
+    await t.callback(group, member, `gwa:end:${id}`, listId)
+    expect(t.lastCall('answerCallbackQuery')).toMatchObject({ show_alert: true })
+    await t.callback(group, admin, `gwa:end:${id}`, listId)
+    expect(ended.at(-1)?.id).toBe(id)
+    await t.callback(group, admin, `gwa:cancel:${other}`, listId)
+    expect(t.lastText()).toContain('音箱')
+    await t.callback(group, admin, `gwa:cancel:${other}`, listId)
+    expect(t.lastCall('answerCallbackQuery')?.text).toBe('这个抽奖已经结束了')
+  })
+
   it('parseGiveawayArgs', () => {
     expect(parseGiveawayArgs('1h30m 2 一台 Switch')).toEqual({
       duration: 90 * 60_000,

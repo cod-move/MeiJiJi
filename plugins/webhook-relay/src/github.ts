@@ -1,4 +1,4 @@
-import { escapeHtml as h, truncate } from '@tgp/sdk'
+import { escapeHtml as h, truncate } from '@meijiji/sdk'
 
 // biome-ignore lint/suspicious/noExplicitAny: GitHub 的事件结构很多，这里只取用到的字段
 type Payload = Record<string, any>

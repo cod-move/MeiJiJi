@@ -8,6 +8,14 @@ export type { Clock } from './kv.ts'
 export { type CoreLogger, createLogger, type LoggerOptions, type LogLevel } from './logger.ts'
 export * from './marketplace.ts'
 export { type AdminOptions, createPlatform, Platform, type PlatformOptions } from './platform.ts'
+export {
+  type ChatPlan,
+  type Plan,
+  planIncludes,
+  SaasService,
+  type SaasSettings,
+  type Subscription,
+} from './saas.ts'
 export { coerceValue, describeSchema, formatValue, type JsonSchemaProp } from './schema.ts'
 export { DEFAULT_SEND_LIMITS, type SendLimits, SendQueue } from './send-queue.ts'
 export { MemoryStorage } from './storage/memory.ts'

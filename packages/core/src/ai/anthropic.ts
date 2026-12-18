@@ -1,5 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk'
-import { type AiChatOptions, AiError, type AiMessage, type AiProvider, type AiReply } from '@tgp/sdk'
+import { type AiChatOptions, AiError, type AiMessage, type AiProvider, type AiReply } from '@meijiji/sdk'
 
 export type ClaudeEffort = 'low' | 'medium' | 'high' | 'xhigh' | 'max'
 

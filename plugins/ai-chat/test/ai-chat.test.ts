@@ -1,5 +1,5 @@
-import { AiError, type AiMessage, type AiProvider } from '@tgp/sdk'
-import { createTestBot, TEST_BOT_INFO, type TestBot } from '@tgp/testing'
+import { AiError, type AiMessage, type AiProvider } from '@meijiji/sdk'
+import { createTestBot, TEST_BOT_INFO, type TestBot } from '@meijiji/testing'
 import { afterEach, describe, expect, it } from 'vitest'
 import aiChat, { splitMessage, trimHistory } from '../src'
 

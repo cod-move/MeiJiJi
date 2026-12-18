@@ -722,3 +722,213 @@ textarea.input {
 .ok {
   color: var(--ok);
 }
+
+/* ---------- 新增和编辑的弹窗 ---------- */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 4vh 16px;
+  overflow-y: auto;
+  background: rgb(10 14 20 / 45%);
+}
+.modal {
+  width: min(920px, 100%);
+}
+.modal > .panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.modal .actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+/* ---------- 富内容编辑器 ---------- */
+.rich {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  gap: 16px;
+}
+.rich-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.rich-toolbar,
+.rich-options,
+.rich-media-row,
+.rich-button-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.rich-toolbar .spacer {
+  flex: 1;
+}
+.rich-options {
+  gap: 16px;
+}
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.9rem;
+}
+.rich-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border);
+}
+.rich-media-row .input.mono {
+  flex: 1;
+  min-width: 180px;
+}
+.rich-button-row {
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.rich-button {
+  display: flex;
+  gap: 4px;
+  flex: 1 1 260px;
+}
+.rich-button > input {
+  min-width: 0;
+}
+.rich-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.bubble {
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--accent-soft);
+}
+.bubble img {
+  display: block;
+  width: 100%;
+  max-height: 240px;
+  object-fit: cover;
+}
+.bubble-media {
+  padding: 28px 0;
+  text-align: center;
+  color: var(--muted);
+  background: var(--border);
+}
+.bubble-text {
+  margin: 0;
+  padding: 8px 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.bubble-buttons {
+  display: flex;
+  gap: 4px;
+}
+.bubble-button {
+  flex: 1;
+  overflow: hidden;
+  padding: 6px 8px;
+  border-radius: 8px;
+  font-size: 0.85rem;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+@media (max-width: 720px) {
+  .rich {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---------- 套餐 ---------- */
+.notice {
+  background: var(--accent-soft);
+  color: var(--accent);
+  padding: 10px 14px;
+  border-radius: 8px;
+}
+.saas-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.saas-switch {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+}
+.saas-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 12px;
+}
+.plan-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 12px;
+  margin: 16px 0;
+}
+.plan-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+.plan-card.current {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.plan-card header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.plan-card > .btn {
+  align-self: flex-start;
+}
+.plan-current {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
+}
+.plan-current > div:first-child {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.plan-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.plugin-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin-top: 6px;
+}

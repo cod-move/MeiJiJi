@@ -1,5 +1,5 @@
-import type { Message } from '@tgp/sdk'
-import { createTestBot, type TestBot } from '@tgp/testing'
+import type { Message } from '@meijiji/sdk'
+import { createTestBot, type TestBot } from '@meijiji/testing'
 import { afterEach, describe, expect, it } from 'vitest'
 import support from '../src'
 
@@ -29,7 +29,10 @@ describe('support 插件', () => {
   it('没有设置客服群时不处理私聊', async () => {
     await setup()
     const user = t.user()
+    // 客服插件不处理，/start 显示平台的主菜单
     await t.message(t.privateChat(user), user, '/start')
+    expect(t.lastText()).toContain('你好！我是')
+    t.clearCalls()
     await t.message(t.privateChat(user), user, 'hello')
     expect(t.calls.filter((c) => c.method !== 'getChatMember')).toEqual([])
   })

@@ -1,4 +1,4 @@
-import type { AiProvider } from '@tgp/sdk'
+import type { AiProvider } from '@meijiji/sdk'
 import { AnthropicProvider, type ClaudeEffort } from './anthropic.ts'
 import { OpenAiCompatibleProvider } from './openai.ts'
 

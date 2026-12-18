@@ -1,4 +1,4 @@
-import { createTestBot, type TestBot } from '@tgp/testing'
+import { createTestBot, type TestBot } from '@meijiji/testing'
 import { afterEach, describe, expect, it } from 'vitest'
 import filters, { parseFilterArgs } from '../src'
 
@@ -57,9 +57,97 @@ describe('filters 插件', () => {
     expect(t.lastText()).toBe('这是群规全文')
   })
 
+  it('完全相同才回复的关键词', async () => {
+    const { group, admin, user } = await setup()
+    await t.message(group, admin, '/filter =规则 请看置顶')
+    await t.message(group, user, '群里有什么规则吗')
+    expect(t.lastText()).toBe('✅ 已添加关键词回复：规则')
+    await t.message(group, user, ' 规则 ')
+    expect(t.lastText()).toBe('请看置顶')
+  })
+
+  it('回复内容可以带格式、图片和按钮', async () => {
+    const { group, admin, user } = await setup()
+    // “/filter 官网 ” 共 11 个字符，粗体在“点这里”上
+    await t.message(group, admin, '/filter 官网 点这里\n[打开官网](https://a.com)', {
+      entities: [
+        { type: 'bot_command', offset: 0, length: 7 },
+        { type: 'bold', offset: 11, length: 3 },
+      ],
+    })
+    await t.message(group, user, '官网在哪')
+    // 有按钮行时不保留命令文字的格式
+    expect(t.lastCall('sendMessage')).toMatchObject({
+      text: '点这里',
+      reply_markup: { inline_keyboard: [[{ text: '打开官网', url: 'https://a.com' }]] },
+    })
+
+    await t.message(group, admin, '/filter 粗体 点这里', {
+      entities: [
+        { type: 'bot_command', offset: 0, length: 7 },
+        { type: 'bold', offset: 11, length: 3 },
+      ],
+    })
+    await t.message(group, user, '粗体')
+    expect(t.lastCall('sendMessage')).toMatchObject({ text: '<b>点这里</b>', parse_mode: 'HTML' })
+
+    const photo = await t.message(group, admin, '', {
+      text: undefined,
+      photo: [{ file_id: 'PIC', file_unique_id: 'p', width: 1, height: 1 }],
+      caption: '价目表',
+    })
+    await t.reply(group, admin, '/filter 价格', photo)
+    await t.message(group, user, '价格')
+    expect(t.lastCall('sendPhoto')).toMatchObject({ photo: 'PIC', caption: '价目表' })
+  })
+
+  it('管理员在列表里点按钮删除', async () => {
+    const { group, admin, user } = await setup()
+    await t.message(group, admin, '/filter a 1')
+    await t.message(group, admin, '/filter b 2')
+    await t.message(group, user, '/filters')
+    expect(t.lastButtons()).toEqual([])
+    await t.message(group, admin, '/filters')
+    const buttons = t.lastButtons()
+    expect(buttons).toHaveLength(2)
+
+    await t.callback(group, user, buttons[0] ?? '', t.lastMessageId)
+    expect(t.lastCall('answerCallbackQuery')).toMatchObject({ show_alert: true })
+
+    await t.callback(group, admin, buttons[0] ?? '', t.lastMessageId)
+    expect(t.lastCall('answerCallbackQuery')?.text).toBe('🗑 已删除关键词回复：a')
+    expect(t.lastCall('editMessageText')?.text).toContain('关键词回复（1）')
+    expect(t.lastButtons()).toHaveLength(1)
+  })
+
+  it('以前只存了文字的关键词照样能用', async () => {
+    const { group, user } = await setup()
+    const botId = t.platform.bots[0]?.id ?? ''
+    await t.platform.storage.kvSet(
+      `data:${botId}:filters:c:${group.id}`,
+      'filters',
+      { 老: '老回复 {name}' },
+      null,
+    )
+    await t.message(group, user, '老')
+    expect(t.lastText()).toBe('老回复 Bob')
+  })
+
   it('parseFilterArgs', () => {
-    expect(parseFilterArgs('Hi there friend')).toEqual({ keyword: 'hi', reply: 'there friend' })
-    expect(parseFilterArgs('“你 好” 嗨')).toEqual({ keyword: '你 好', reply: '嗨' })
+    expect(parseFilterArgs('Hi there friend')).toEqual({
+      keyword: 'hi',
+      reply: 'there friend',
+      match: 'contains',
+      offset: 3,
+    })
+    expect(parseFilterArgs('“你 好” 嗨')).toMatchObject({ keyword: '你 好', reply: '嗨', offset: 6 })
+    expect(parseFilterArgs(' =规则 看置顶')).toEqual({
+      keyword: '规则',
+      reply: '看置顶',
+      match: 'exact',
+      offset: 5,
+    })
+    expect(parseFilterArgs('only')).toMatchObject({ keyword: 'only', reply: '' })
     expect(parseFilterArgs('  ')).toBeNull()
   })
 })

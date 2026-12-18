@@ -75,7 +75,7 @@ jobs:
       # 用真实的 PostgreSQL 和 pg 驱动验证多实例需要的咨询锁、LISTEN/NOTIFY
       - run: pnpm vitest run packages/core/test/postgres-driver.test.ts
         env:
-          TGP_TEST_PG_URL: postgres://tgp:tgp@localhost:5432/tgp
+          MEIJIJI_TEST_PG_URL: postgres://tgp:tgp@localhost:5432/tgp
 
   docker:
     name: 构建 Docker 镜像
@@ -87,6 +87,6 @@ jobs:
         with:
           context: .
           push: false
-          tags: tgp:ci
+          tags: meijiji:ci
           cache-from: type=gha
           cache-to: type=gha,mode=max

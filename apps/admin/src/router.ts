@@ -14,6 +14,8 @@ export const router = createRouter({
     { path: '/b/:bot/s/:scope', component: () => import('./views/ScopeView.vue') },
     { path: '/b/:bot/s/:scope/data', component: () => import('./views/ChatDataView.vue') },
     { path: '/b/:bot/s/:scope/audit', component: () => import('./views/AuditView.vue') },
+    { path: '/b/:bot/s/:scope/plan', component: () => import('./views/ChatPlanView.vue') },
+    { path: '/b/:bot/saas', component: () => import('./views/SaasView.vue') },
     { path: '/:pathMatch(.*)*', redirect: '/' },
   ],
 })

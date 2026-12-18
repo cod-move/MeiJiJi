@@ -1,4 +1,4 @@
-import type { AnyPlugin } from '@tgp/sdk'
+import type { AnyPlugin } from '@meijiji/sdk'
 import type { Kysely } from 'kysely'
 import { Migrator } from 'kysely/migration'
 import type { CoreLogger } from './logger.ts'

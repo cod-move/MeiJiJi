@@ -1,5 +1,5 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
-import type { HttpHandler, HttpMethod } from '@tgp/sdk'
+import type { HttpHandler, HttpMethod } from '@meijiji/sdk'
 import type { CoreLogger } from './logger.ts'
 
 /** 请求体上限：1 MiB，够用于 Webhook 推送 */
@@ -12,6 +12,8 @@ interface Route {
   wildcard: boolean
   handler: HttpHandler
   owner: string
+  /** 这个路由允许的请求体大小，默认 MAX_BODY_BYTES */
+  maxBody: number
 }
 
 const splitPath = (path: string) => path.split('/').filter(Boolean)
@@ -30,7 +32,13 @@ export class HttpRouter {
    * 最后一段写成 *name（例如 /admin/*path）时匹配这个前缀下的所有路径，参数是剩下的部分；
    * 精确的路由总是优先于通配路由。
    */
-  add(method: HttpMethod, path: string, handler: HttpHandler, owner: string): void {
+  add(
+    method: HttpMethod,
+    path: string,
+    handler: HttpHandler,
+    owner: string,
+    options: { maxBody?: number } = {},
+  ): void {
     if (!path.startsWith('/')) throw new Error(`路由路径必须以 / 开头：${path}`)
     const segments = splitPath(path)
     const wildcard = segments.at(-1)?.startsWith('*') ?? false
@@ -43,12 +51,28 @@ export class HttpRouter {
         r.segments.every((s, i) => s.startsWith(':') || segments[i]?.startsWith(':') || s === segments[i]),
     )
     if (clash) throw new Error(`路由冲突：${method} ${path}（已被 ${clash.owner} 注册）`)
-    this.routes.push({ method, segments, wildcard, handler, owner })
+    this.routes.push({
+      method,
+      segments,
+      wildcard,
+      handler,
+      owner,
+      maxBody: options.maxBody ?? MAX_BODY_BYTES,
+    })
     // 精确路由在前；通配路由按前缀长度从长到短
     this.routes.sort(
       (a, b) =>
         Number(a.wildcard) - Number(b.wildcard) || (a.wildcard ? b.segments.length - a.segments.length : 0),
     )
+  }
+
+  /** 某个请求允许的请求体大小（读取请求体之前用） */
+  bodyLimit(method: string, pathname: string): number {
+    const parts = splitPath(pathname)
+    const route = this.routes.find(
+      (r) => r.method === method && (r.wildcard ? matchPrefix(r.segments, parts) : match(r.segments, parts)),
+    )
+    return route?.maxBody ?? MAX_BODY_BYTES
   }
 
   async handle(req: Request): Promise<Response> {
@@ -147,15 +171,19 @@ export class HttpServer {
 
   private async onRequest(req: IncomingMessage, res: ServerResponse): Promise<void> {
     try {
+      const limit = this.router.bodyLimit(
+        req.method ?? 'GET',
+        new URL(req.url ?? '/', 'http://localhost').pathname,
+      )
       const declared = Number(req.headers['content-length'] ?? 0)
-      if (declared > MAX_BODY_BYTES)
+      if (declared > limit)
         return send(res, Response.json({ ok: false, error: 'too large' }, { status: 413 }))
 
       const chunks: Buffer[] = []
       let size = 0
       for await (const chunk of req as AsyncIterable<Buffer>) {
         size += chunk.length
-        if (size > MAX_BODY_BYTES) {
+        if (size > limit) {
           return send(res, Response.json({ ok: false, error: 'too large' }, { status: 413 }))
         }
         chunks.push(chunk)

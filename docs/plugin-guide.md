@@ -15,9 +15,9 @@ pnpm test plugins/daily-report
 
 ```
 plugins/my-plugin/
-  package.json     name、"keywords": ["tgp-plugin"]、依赖 @tgp/sdk
+  package.json     name、"keywords": ["meijiji-plugin"]、依赖 @meijiji/sdk
   src/index.ts     export default definePlugin({...})
-  test/*.test.ts   用 @tgp/testing 写测试
+  test/*.test.ts   用 @meijiji/testing 写测试
 ```
 
 手动创建也可以：照这个结构新建目录，再把插件加到 `apps/server/package.json` 的依赖和 `apps/server/src/plugins.ts` 的数组里，运行 `pnpm install`。
@@ -25,7 +25,7 @@ plugins/my-plugin/
 ## 2. 最小插件
 
 ```ts
-import { definePlugin, z } from '@tgp/sdk'
+import { definePlugin, z } from '@meijiji/sdk'
 
 export default definePlugin({
   id: 'hello',                 // 小写字母开头，2–32 个字符
@@ -80,9 +80,9 @@ export default definePlugin({
 | `logger` | 带插件前缀的日志 |
 | `now()` | 当前时间（毫秒）。请用它代替 `Date.now()`，测试时由假时钟控制 |
 
-在处理函数里还可以用 `ctx.tgp.getRole()` / `ctx.tgp.hasRole('admin')` 判断发送者的角色。
+在处理函数里还可以用 `ctx.meijiji.getRole()` / `ctx.meijiji.hasRole('admin')` 判断发送者的角色。
 
-### 常用工具（从 `@tgp/sdk` 导入）
+### 常用工具（从 `@meijiji/sdk` 导入）
 
 | 工具 | 作用 |
 |---|---|
@@ -95,6 +95,8 @@ export default definePlugin({
 | `escapeHtml(text)` / `truncate(text, max)` | 转义 HTML（用于 `parse_mode: 'HTML'`）；按字符截断，不会切坏 emoji |
 | `toZonedTime(ms, tz)` / `fromZonedTime(time, tz)` / `formatZonedTime(ms, tz)` / `isValidTimeZone(tz)` | 按时区换算时间（处理夏令时） |
 | `paginate(items, options, text)` / `DataViewError` | 后台数据视图的分页过滤；拒绝删除时抛出的错误，见「后台数据」 |
+| `richMessage(defaults)` / `sendRich(api, chatId, msg, options)` | 图文按钮消息的配置项和发送，见「图文和按钮消息」 |
+| `richFromInput(input, replied)` / `commandInput(ctx)` | 把管理员发来的消息（格式、图片、`[文字](网址)` 按钮行）转成图文消息 |
 | `fetchPublic(url, options)` | 代用户访问外部网址时用它代替 `fetch`：只允许 http/https，拒绝内网地址，限制超时和响应大小 |
 
 ### 约定：管理事件
@@ -148,7 +150,7 @@ setup({ command, i18n }) {
 
 ```ts
 import { randomUUID } from 'node:crypto'
-import { definePlugin } from '@tgp/sdk'
+import { definePlugin } from '@meijiji/sdk'
 
 interface Tables {
   todo_items: { id: string; bot_id: string; chat_id: number; text: string }
@@ -193,7 +195,7 @@ export default definePlugin({
 - **多 Bot**：所有 Bot 共用一个数据库，需要区分时在表里存 `bot_id`（`setup` 里的 `botId`）。
 - **事务**：`db.transaction().execute(async (trx) => ...)`，事务里只做数据库操作并尽量短。
 - 测试工具默认使用内存 SQLite，`db()` 可以直接用；要测试重启后的迁移，给多个 `createTestBot` 传同一个 `new SqliteStorage(文件路径)`。
-- 设置环境变量 `TGP_TEST_DB=pglite` 后，测试改用 PGlite（WASM 版 PostgreSQL，不用安装数据库）运行，用来检查 SQL 在 PostgreSQL 上是否正常。仓库里是 `pnpm test:pg`。
+- 设置环境变量 `MEIJIJI_TEST_DB=pglite` 后，测试改用 PGlite（WASM 版 PostgreSQL，不用安装数据库）运行，用来检查 SQL 在 PostgreSQL 上是否正常。仓库里是 `pnpm test:pg`。
 - 完整示例见 `plugins/checkin`。
 
 ### AI
@@ -252,12 +254,32 @@ Web 管理后台（`/admin/`）用同一份 Schema 生成表单：布尔值是�
 `.min()` / `.max()` 检查范围，`.max()` 超过 120 的字符串用多行文本框，数组和对象用 JSON 编辑。
 所以 `.describe()` 请写成管理员看得懂的一句话，范围和长度限制尽量写全。
 
+### 图文和按钮消息
+
+需要让管理员自定义一条消息（欢迎语、自动回复……）时，用 `richMessage()` 做配置项。它保存文字、可选的 HTML 格式、一个媒体（图片、视频、动图或文件）和多行链接按钮。`/settings` 菜单和 Web 后台会自动用图文编辑器，管理员在 Telegram 里也可以直接回复一张带说明的图片。旧版本存的纯文字会自动转换。
+
+```ts
+import { definePlugin, richMessage, sendRich } from '@meijiji/sdk'
+
+config: z.object({
+  greeting: richMessage({ text: '欢迎 {name}！' }).describe('欢迎语：文字、图片、链接按钮任意组合'),
+}),
+setup({ config, api }) {
+  // …
+  await sendRich(api, chatId, cfg.greeting, { vars: { name, chat: title }, replyTo, threadId })
+}
+```
+
+- `sendRich` 会处理说明文字超过 1024 字的情况（另发一条文字），HTML 有错时退回纯文字。
+- 命令里收消息用 `richFromInput(commandInput(ctx), ctx.message.reply_to_message)`：会保留 Telegram 的粗体、链接等格式，最后几行 `[文字](https://网址)` 会变成按钮；返回的 `invalid` 是格式不对的按钮行。
+- 列表里尽量给每一项配按钮（查看、删除、开奖……），回调数据加上插件自己的前缀，处理时重新检查权限。
+
 ### 后台数据
 
 插件可以用 `dataView` 把数据（笔记、警告记录、订阅……）展示在 Web 后台群组页的“数据”标签里，群管理员能搜索、翻页，可选地删除：
 
 ```ts
-import { DataViewError, definePlugin, paginate } from '@tgp/sdk'
+import { DataViewError, definePlugin, paginate } from '@meijiji/sdk'
 
 setup({ dataView, kv }) {
   dataView({
@@ -288,6 +310,31 @@ setup({ dataView, kv }) {
 - 数据在 kv 里、条数不多时用 `paginate` 过滤分页；数据在数据表里请直接用 SQL 的 `limit` / `offset`。
 - 示例见 `plugins/notes`（kv）和 `plugins/federation`（数据表、删除权限检查）。
 
+想让管理员在后台**新增和编辑**，再提供表单：
+
+```ts
+dataView({
+  id: 'filters',
+  title: '关键词回复',
+  columns: [/* … */],
+  createLabel: '添加关键词',          // 新增按钮的文字，可选
+  form: z.object({                  // 和配置一样用 zod 描述，后台自动生成表单
+    keyword: z.string().trim().min(1).max(100).default('').describe('关键词'),
+    reply: richMessage().describe('回复内容'),
+  }),
+  async load(chatId, key) {         // 编辑时读出原来的值；返回 undefined 表示已经不存在
+    return (await kv.get(`f:${chatId}`))?.[key]
+  },
+  async save(chatId, key, values, by) {
+    // key 为 null 是新增；可以抛 DataViewError 拒绝（文字会显示给管理员）
+    // 返回这一行的 key，会记进操作日志
+  },
+  list, remove,
+})
+```
+
+后台按 `form` 校验后才调用 `save`，新增和修改都会记进“操作日志”。`save` 也可以用来“执行”一件事，例如抽奖插件的 `save` 是发起一次抽奖。
+
 ### 隐私模式
 
 Bot 默认开着隐私模式：在群里不是管理员时，只能收到命令、回复 Bot 的消息和入群退群等系统消息。
@@ -296,7 +343,7 @@ Bot 默认开着隐私模式：在群里不是管理员时，只能收到命令�
 ## 5. 测试
 
 ```ts
-import { createTestBot } from '@tgp/testing'
+import { createTestBot } from '@meijiji/testing'
 import { expect, it } from 'vitest'
 import hello from '../src'
 
@@ -325,26 +372,26 @@ it('回复问候', async () => {
 
 ## 6. 发布到 npm
 
-写好的插件可以发布到 npm，别人用 `pnpm tgp add <包名>` 安装，重启后生效。
+写好的插件可以发布到 npm，别人用 `pnpm meijiji add <包名>` 安装，重启后生效。
 
-1. 包名随意，建议用 `tgp-plugin-<名字>` 或 `@你的组织/tgp-plugin-<名字>`。
+1. 包名随意，建议用 `meijiji-plugin-<名字>` 或 `@你的组织/meijiji-plugin-<名字>`。
 2. `package.json` 里加上关键词和插件 ID，插件市场靠它们搜索和检查冲突：
 
    ```json
    {
-     "name": "tgp-plugin-weather",
+     "name": "meijiji-plugin-weather",
      "version": "1.0.0",
      "type": "module",
-     "keywords": ["tgp-plugin"],
-     "tgp": { "id": "weather" },
+     "keywords": ["meijiji-plugin"],
+     "meijiji": { "id": "weather" },
      "exports": { ".": "./dist/index.js" },
-     "peerDependencies": { "@tgp/sdk": "^0.1.0" },
-     "devDependencies": { "@tgp/sdk": "^0.1.0", "@tgp/testing": "^0.1.0" }
+     "peerDependencies": { "@meijiji/sdk": "^0.1.0" },
+     "devDependencies": { "@meijiji/sdk": "^0.1.0", "@meijiji/testing": "^0.1.0" }
    }
    ```
 
 3. 入口文件 `export default definePlugin({...})`。发布前编译成 JavaScript（仓库里的插件直接导出 TypeScript 源码，是因为由 tsx 运行；npm 上的包不应该依赖这一点）。
-4. `@tgp/sdk` 放在 `peerDependencies`，使用平台安装的那一份，不要打包进去。
+4. `@meijiji/sdk` 放在 `peerDependencies`，使用平台安装的那一份，不要打包进去。
 5. 数据表名必须以插件 ID 开头（例如 `weather_cities`），插件 ID 不能和已有插件重复。
 
 安装时平台只检查包名、关键词和 ID 冲突，不审查代码；在 README 里写清楚插件会做什么、访问哪些外部服务。

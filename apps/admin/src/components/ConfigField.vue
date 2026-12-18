@@ -2,13 +2,15 @@
 import { computed, ref, watch } from 'vue'
 import type { ConfigField } from '../api'
 import { t } from '../i18n'
+import RichMessageEditor from './RichMessageEditor.vue'
 import ToggleSwitch from './ToggleSwitch.vue'
 
-const props = defineProps<{ field: ConfigField; modelValue: unknown; error?: string }>()
+const props = defineProps<{ field: ConfigField; modelValue: unknown; error?: string; bot?: string }>()
 const emit = defineEmits<{ 'update:modelValue': [value: unknown]; jsonError: [message: string] }>()
 
 const types = computed(() => (Array.isArray(props.field.type) ? props.field.type : [props.field.type]))
 const kind = computed(() => {
+  if (props.field.widget === 'rich-message') return 'rich'
   if (props.field.enum) return 'enum'
   if (types.value.includes('boolean')) return 'boolean'
   if (types.value.includes('integer') || types.value.includes('number')) return 'number'
@@ -54,13 +56,19 @@ function onNumber(text: string) {
   emit('update:modelValue', text.trim() === '' ? '' : Number(text))
 }
 
-const enumLabel = (v: unknown) => (typeof v === 'string' ? v : JSON.stringify(v))
+const enumLabel = (v: unknown) => (typeof v === 'string' ? (props.field.labels?.[v] ?? v) : JSON.stringify(v))
 </script>
 
 <template>
   <div class="field-input" :class="{ invalid: error }">
+    <RichMessageEditor
+      v-if="kind === 'rich'"
+      :bot="bot"
+      :model-value="modelValue"
+      @update:model-value="emit('update:modelValue', $event)"
+    />
     <ToggleSwitch
-      v-if="kind === 'boolean'"
+      v-else-if="kind === 'boolean'"
       :model-value="modelValue === true"
       :label="field.key"
       @update:model-value="emit('update:modelValue', $event)"

@@ -1,21 +1,21 @@
 {
-  "name": "@tgp/plugin-channel-scheduler",
+  "name": "@meijiji/plugin-channel-scheduler",
   "version": "0.1.0",
   "description": "把消息定时发布到频道或群，支持每天、每周重复",
   "type": "module",
   "keywords": [
-    "tgp-plugin"
+    "meijiji-plugin"
   ],
   "exports": {
     ".": "./src/index.ts"
   },
-  "tgp": {
+  "meijiji": {
     "id": "channel-scheduler"
   },
   "dependencies": {
-    "@tgp/sdk": "workspace:*"
+    "@meijiji/sdk": "workspace:*"
   },
   "devDependencies": {
-    "@tgp/testing": "workspace:*"
+    "@meijiji/testing": "workspace:*"
   }
 }

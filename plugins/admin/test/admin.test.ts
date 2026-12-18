@@ -1,5 +1,5 @@
-import { MODERATION_EVENT, type ModerationEvent } from '@tgp/sdk'
-import { createTestBot, type TestBot } from '@tgp/testing'
+import { MODERATION_EVENT, type ModerationEvent } from '@meijiji/sdk'
+import { createTestBot, type TestBot } from '@meijiji/testing'
 import { afterEach, describe, expect, it } from 'vitest'
 import admin from '../src'
 

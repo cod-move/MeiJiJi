@@ -14,11 +14,11 @@ const makeRoot = async () => {
   await mkdir(join(root, 'apps/server/src'), { recursive: true })
   await writeFile(
     join(root, 'apps/server/package.json'),
-    JSON.stringify({ name: '@tgp/server', dependencies: { '@tgp/core': 'workspace:*' } }),
+    JSON.stringify({ name: '@meijiji/server', dependencies: { '@meijiji/core': 'workspace:*' } }),
   )
   await writeFile(
     join(root, 'apps/server/src/plugins.ts'),
-    "import welcome from '@tgp/plugin-welcome'\nimport type { AnyPlugin } from '@tgp/sdk'\n\nexport const plugins: AnyPlugin[] = [welcome]\n",
+    "import welcome from '@meijiji/plugin-welcome'\nimport type { AnyPlugin } from '@meijiji/sdk'\n\nexport const plugins: AnyPlugin[] = [welcome]\n",
   )
   return root
 }
@@ -35,11 +35,11 @@ describe('create-plugin', () => {
     expect(source).toContain("command('daily_report'")
 
     const list = await readFile(join(rootDir, 'apps/server/src/plugins.ts'), 'utf8')
-    expect(list).toContain("import dailyReport from '@tgp/plugin-daily-report'")
+    expect(list).toContain("import dailyReport from '@meijiji/plugin-daily-report'")
     expect(list).toContain('[welcome, dailyReport]')
 
     const pkg = JSON.parse(await readFile(join(rootDir, 'apps/server/package.json'), 'utf8'))
-    expect(Object.keys(pkg.dependencies)).toEqual(['@tgp/core', '@tgp/plugin-daily-report'])
+    expect(Object.keys(pkg.dependencies)).toEqual(['@meijiji/core', '@meijiji/plugin-daily-report'])
   })
 
   it('插件数组是多行格式（末尾有逗号）时也能正确追加', async () => {
@@ -59,7 +59,7 @@ describe('create-plugin', () => {
     ]
     await writeFile(
       join(rootDir, 'apps/server/src/plugins.ts'),
-      `import type { AnyPlugin } from '@tgp/sdk'\n\nexport const plugins: AnyPlugin[] = [\n${names.map((n) => `  ${n},`).join('\n')}\n]\n`,
+      `import type { AnyPlugin } from '@meijiji/sdk'\n\nexport const plugins: AnyPlugin[] = [\n${names.map((n) => `  ${n},`).join('\n')}\n]\n`,
     )
     await createPlugin({ rootDir, id: 'zulu' })
     const list = await readFile(join(rootDir, 'apps/server/src/plugins.ts'), 'utf8')

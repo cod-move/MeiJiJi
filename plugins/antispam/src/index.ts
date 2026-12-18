@@ -2,14 +2,14 @@ import {
   definePlugin,
   displayName,
   formatDuration,
+  type MeijijiContext,
   type Message,
   MODERATION_EVENT,
   type ModerationEvent,
   MUTED_PERMISSIONS,
-  type TgpContext,
   untilDate,
   z,
-} from '@tgp/sdk'
+} from '@meijiji/sdk'
 
 /** 取出消息里的所有链接（文本和图片说明里的 url、text_link 实体） */
 export function extractLinks(message: Message): string[] {
@@ -84,7 +84,12 @@ export default definePlugin({
   }),
 
   setup({ composer, config, events, schedule, kv, now, logger, plugin }) {
-    const emit = (ctx: TgpContext, action: 'delete' | 'mute', reason: string, duration?: number | null) => {
+    const emit = (
+      ctx: MeijijiContext,
+      action: 'delete' | 'mute',
+      reason: string,
+      duration?: number | null,
+    ) => {
       if (!ctx.chat || !ctx.from) return
       return events.emit(MODERATION_EVENT, {
         action,
@@ -98,7 +103,7 @@ export default definePlugin({
       } satisfies ModerationEvent)
     }
 
-    const notice = async (ctx: TgpContext, text: string, seconds: number) => {
+    const notice = async (ctx: MeijijiContext, text: string, seconds: number) => {
       if (seconds <= 0 || !ctx.chat) return
       const sent = await ctx.reply(text)
       await schedule.after(seconds * 1000, 'deleteNotice', {
@@ -139,7 +144,7 @@ export default definePlugin({
       }
 
       if (!violation && !flooding) return next()
-      if (await ctx.tgp.hasRole('admin')) return next()
+      if (await ctx.meijiji.hasRole('admin')) return next()
 
       await ctx.deleteMessage().catch((err) => logger.debug('删除消息失败（Bot 可能没有删除权限）', err))
 

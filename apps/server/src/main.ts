@@ -16,7 +16,7 @@ import {
   parsePluginManifest,
   SqliteStorage,
   type Storage,
-} from '@tgp/core'
+} from '@meijiji/core'
 import { plugins as builtinPlugins } from './plugins'
 
 const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
@@ -110,7 +110,7 @@ if (aiProvider) {
   }
 }
 
-// 从 npm 安装的插件（pnpm tgp add 写入 apps/server/plugins.json）
+// 从 npm 安装的插件（pnpm meijiji add 写入 apps/server/plugins.json）
 const manifestPath = resolve(rootDir, 'apps/server/plugins.json')
 let npmPlugins: LoadedPluginPackage[] = []
 if (existsSync(manifestPath)) {

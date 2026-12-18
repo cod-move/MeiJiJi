@@ -37,7 +37,7 @@ CI 会跑以上全部检查，另外还会用真实的 PostgreSQL 跑 `packages/
 - 面向用户的文字（Bot 回复、后台页面）放进多语言文本，中文和英文都要有。
 - 时间用平台的时钟（插件里是 `now()`），不要直接用 `Date.now()`，否则测试里的假时钟控制不了。
 - SQL 要同时能在 SQLite 和 PostgreSQL 上运行，规则见 [插件开发指南](docs/plugin-guide.md#数据库)。
-- 新功能和修复都要有测试。插件用 `@tgp/testing` 写测试，不需要连 Telegram。
+- 新功能和修复都要有测试。插件用 `@meijiji/testing` 写测试，不需要连 Telegram。
 - 不要在代码、测试和提交里放真实的 Bot token、用户 ID 或群 ID。
 
 ## 新增官方插件
@@ -46,7 +46,7 @@ CI 会跑以上全部检查，另外还会用真实的 PostgreSQL 跑 `packages/
 pnpm create-plugin my-plugin --name 名称 --description "一句话说明"
 ```
 
-官方插件应该是大多数群都用得上的功能。比较小众的功能建议发布成独立的 npm 插件（带 `tgp-plugin` 关键词），见[发布到 npm](docs/plugin-guide.md#发布到-npm)。
+官方插件应该是大多数群都用得上的功能。比较小众的功能建议发布成独立的 npm 插件（带 `meijiji-plugin` 关键词），见[发布到 npm](docs/plugin-guide.md#发布到-npm)。
 
 ## Pull Request
 
@@ -56,15 +56,15 @@ pnpm create-plugin my-plugin --name 名称 --description "一句话说明"
 
 ## 发布 npm 包（维护者）
 
-发布到 npm 的是 `@tgp/sdk`、`@tgp/core`、`@tgp/testing`。三个包的版本号一起改，然后：
+发布到 npm 的是 `@meijiji/sdk`、`@meijiji/core`、`@meijiji/testing`。三个包的版本号一起改，然后：
 
 ```bash
 pnpm build:packages   # 按依赖顺序编译到各自的 dist
-pnpm -r --filter @tgp/sdk --filter @tgp/core --filter @tgp/testing publish
+pnpm -r --filter @meijiji/sdk --filter @meijiji/core --filter @meijiji/testing publish
 ```
 
 pnpm 发布时会把 `workspace:*` 换成实际版本号，并用 `publishConfig.exports` 把入口换成 `dist`。
-工作区里的其他包（`apps/*`、`plugins/*`、`@tgp/cli`）不发布。
+工作区里的其他包（`apps/*`、`plugins/*`、`@meijiji/cli`）不发布。
 
 ## 许可证
 

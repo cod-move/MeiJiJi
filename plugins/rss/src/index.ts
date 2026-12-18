@@ -6,7 +6,7 @@ import {
   GrammyError,
   paginate,
   truncate,
-} from '@tgp/sdk'
+} from '@meijiji/sdk'
 import { type FeedItem, parseFeed } from './feed'
 
 export { type Feed, type FeedItem, FeedParseError, parseFeed } from './feed'
@@ -52,7 +52,7 @@ interface Tables {
 const defaultFetch: FeedFetcher = (url, headers) =>
   fetchPublic(url, {
     headers: {
-      'user-agent': 'tgp-rss/0.1',
+      'user-agent': 'meijiji-rss/0.1',
       accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml, */*',
       ...headers,
     },

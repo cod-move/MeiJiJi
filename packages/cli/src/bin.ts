@@ -7,18 +7,18 @@ import { add, info, listInstalled, MANIFEST_PATH, type MarketDeps, remove, searc
 const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
 
 const usage = `用法：
-  pnpm tgp search [关键词]        在 npm 上搜索插件（关键词 tgp-plugin）
-  pnpm tgp info <包名>            查看插件信息
-  pnpm tgp add <包名>[@版本]      安装插件，重启后生效（--force 安装没有 tgp-plugin 关键词的包）
-  pnpm tgp remove <包名>          卸载从 npm 安装的插件，重启后生效
-  pnpm tgp list                   列出已安装的插件
+  pnpm meijiji search [关键词]        在 npm 上搜索插件（关键词 meijiji-plugin）
+  pnpm meijiji info <包名>            查看插件信息
+  pnpm meijiji add <包名>[@版本]      安装插件，重启后生效（--force 安装没有 meijiji-plugin 关键词的包）
+  pnpm meijiji remove <包名>          卸载从 npm 安装的插件，重启后生效
+  pnpm meijiji list                   列出已安装的插件
   pnpm create-plugin <插件ID> [--name 显示名称] [--description 说明] [--no-register]
 
 环境变量 NPM_REGISTRY 可以指定 npm 镜像，例如 https://registry.npmmirror.com
 
 示例：
-  pnpm tgp search 天气
-  pnpm tgp add tgp-plugin-weather
+  pnpm meijiji search 天气
+  pnpm meijiji add meijiji-plugin-weather
   pnpm create-plugin daily-report --name 日报 --description "每天定时发送群统计"`
 
 const { positionals, values } = parseArgs({
@@ -74,7 +74,7 @@ async function main() {
         console.log(`${item.name}@${item.version}`)
         if (item.description) console.log(`  ${item.description}`)
       }
-      console.log('\n安装：pnpm tgp add <包名>')
+      console.log('\n安装：pnpm meijiji add <包名>')
       return
     }
     case 'info': {

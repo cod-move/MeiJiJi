@@ -1,8 +1,8 @@
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createPlatform, MemoryStorage, SqliteStorage } from '@tgp/core'
-import { definePlugin, type Kysely, type Migration } from '@tgp/sdk'
+import { createPlatform, MemoryStorage, SqliteStorage } from '@meijiji/core'
+import { definePlugin, type Kysely, type Migration } from '@meijiji/sdk'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createTestBot, type TestBot } from '../src'
 

@@ -1,4 +1,4 @@
-import { definePlugin } from '@tgp/sdk'
+import { definePlugin } from '@meijiji/sdk'
 import type { Update } from 'grammy/types'
 import { afterEach, expect, it } from 'vitest'
 import { createTestBot, type TestBot } from '../src'

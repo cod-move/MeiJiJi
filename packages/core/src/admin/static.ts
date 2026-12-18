@@ -1,6 +1,6 @@
 import { readFile, stat } from 'node:fs/promises'
 import { extname, resolve, sep } from 'node:path'
-import type { HttpHandler } from '@tgp/sdk'
+import type { HttpHandler } from '@meijiji/sdk'
 
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -35,7 +35,7 @@ const notFound = () => new Response('not found', { status: 404 })
 
 const notBuilt = () =>
   new Response(
-    `<!doctype html><meta charset="utf-8"><title>TGP Admin</title>
+    `<!doctype html><meta charset="utf-8"><title>MeiJiJi Admin</title>
 <p>后台页面还没有构建。在项目根目录运行 <code>pnpm build:admin</code>，然后重启服务。</p>
 <p>The admin UI has not been built. Run <code>pnpm build:admin</code> in the project root and restart.</p>`,
     { status: 503, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } },

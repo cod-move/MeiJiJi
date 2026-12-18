@@ -1,19 +1,24 @@
+import type { Scheduler } from '@meijiji/sdk'
 import {
   type AnyPlugin,
   ConfigValidationError,
   displayName,
   type KvStore,
+  type MeijijiContext,
   type Role,
-  type TgpContext,
-} from '@tgp/sdk'
+} from '@meijiji/sdk'
 import { type CommandContext, Composer } from 'grammy'
 import type { AdminUser } from './admin/auth.ts'
+import type { ChatRegistry } from './admin/chats.ts'
 import { CORE_PLUGIN_ID, type CommandRegistry } from './commands.ts'
 import type { ConfigService } from './config.ts'
 import { matchLocale, roleKey, type Translate, translatorFor } from './i18n.ts'
 import type { Clock } from './kv.ts'
 import type { LocaleService } from './locale.ts'
+import type { CoreLogger } from './logger.ts'
+import { createMenu } from './menu.ts'
 import { RoleResolver } from './roles.ts'
+import type { SaasService } from './saas.ts'
 import { coerceValue, describeSchema } from './schema.ts'
 import { createSettings } from './settings.ts'
 
@@ -30,26 +35,34 @@ export interface BuiltinDeps {
   /** 默认语言的翻译函数，用于命令说明 */
   t: Translate
   /** 按 update 的语言取翻译函数 */
-  tr(ctx: TgpContext): Translate
+  tr(ctx: MeijijiContext): Translate
   locales: LocaleService
   /** 平台和插件支持的全部语言 */
   availableLocales: readonly string[]
   /** 插件是否在 ctx 所在的聊天中生效 */
-  isActive(plugin: AnyPlugin, ctx: TgpContext): Promise<boolean>
+  isActive(plugin: AnyPlugin, ctx: MeijijiContext): Promise<boolean>
+  /** 当前套餐是否包含这个插件（SaaS 模式没开时总是 true） */
+  allowed(plugin: AnyPlugin, chat: { id: number; type: string }): Promise<boolean>
+  saas: SaasService
+  roles: RoleResolver
+  chats?: ChatRegistry
+  logger: CoreLogger
+  /** 平台的定时任务（用来每小时检查套餐到期） */
+  scheduler?: Scheduler
   /** 开启 Web 后台时提供：生成登录链接，记录群管理员 */
   admin?: {
-    loginUrl(user: AdminUser): Promise<string>
+    loginUrl(user: AdminUser, next?: string): Promise<string>
     ttlMinutes: number
     noteAdmin(chatId: number, userId: number): Promise<void>
   }
 }
 
-type Handler = (ctx: CommandContext<TgpContext>) => unknown
+type Handler = (ctx: CommandContext<MeijijiContext>) => unknown
 
 /** 平台内置命令：/help /plugins /settings /lang /enable /disable /config /set /setglobal */
-export function createBuiltinComposer(deps: BuiltinDeps): Composer<TgpContext> {
+export function createBuiltinComposer(deps: BuiltinDeps) {
   const { botId, plugins, commands, config, tr } = deps
-  const composer = new Composer<TgpContext>()
+  const composer = new Composer<MeijijiContext>()
   const findPlugin = (id: string) => plugins.find((p) => p.id === id)
 
   const register = (name: string, role: Role, handler: Handler) => {
@@ -60,7 +73,7 @@ export function createBuiltinComposer(deps: BuiltinDeps): Composer<TgpContext> {
       description: deps.t(`cmd.${name}` as Parameters<Translate>[0]),
     })
     composer.command(name, async (ctx) => {
-      if (!(await ctx.tgp.hasRole(role))) {
+      if (!(await ctx.meijiji.hasRole(role))) {
         await ctx.reply(tr(ctx)('error.noPermission', { role: tr(ctx)(roleKey(role)) }))
         return
       }
@@ -69,7 +82,7 @@ export function createBuiltinComposer(deps: BuiltinDeps): Composer<TgpContext> {
   }
 
   register('help', 'user', async (ctx) => {
-    const role = await ctx.tgp.getRole()
+    const role = await ctx.meijiji.getRole()
     const lines: string[] = []
     for (const entry of commands.list()) {
       if (!entry.description || !RoleResolver.atLeast(role, entry.role)) continue
@@ -100,7 +113,7 @@ export function createBuiltinComposer(deps: BuiltinDeps): Composer<TgpContext> {
 
   const admin = deps.admin
   if (admin) {
-    const sendLoginLink = async (ctx: CommandContext<TgpContext>) => {
+    const sendLoginLink = async (ctx: CommandContext<MeijijiContext>) => {
       if (!ctx.from) return
       const t = tr(ctx)
       const url = await admin.loginUrl({ id: ctx.from.id, name: displayName(ctx.from) })
@@ -116,7 +129,7 @@ export function createBuiltinComposer(deps: BuiltinDeps): Composer<TgpContext> {
     register('admin', 'user', async (ctx) => {
       if (ctx.chat.type === 'private') return sendLoginLink(ctx)
       // 在群里发 /admin：记下发送者是管理员，引导到私聊拿登录链接
-      const role = await ctx.tgp.getRole()
+      const role = await ctx.meijiji.getRole()
       if (ctx.from && (role === 'admin' || role === 'creator'))
         await admin.noteAdmin(ctx.chat.id, ctx.from.id)
       const t = tr(ctx)
@@ -139,7 +152,7 @@ export function createBuiltinComposer(deps: BuiltinDeps): Composer<TgpContext> {
   register('lang', 'admin', async (ctx) => {
     const arg = ctx.match.trim()
     const available = deps.availableLocales.join(', ')
-    if (!arg) return ctx.reply(tr(ctx)('lang.current', { locale: ctx.tgp.locale, available }))
+    if (!arg) return ctx.reply(tr(ctx)('lang.current', { locale: ctx.meijiji.locale, available }))
     if (arg.toLowerCase() === 'auto') {
       await deps.locales.setChatLocale(botId, ctx.chat.id, null)
       const locale = await deps.locales.resolve(botId, ctx)
@@ -163,6 +176,7 @@ export function createBuiltinComposer(deps: BuiltinDeps): Composer<TgpContext> {
       if (plugin.scope && !plugin.scope.includes(ctx.chat.type)) {
         return ctx.reply(tr(ctx)('plugins.notInScope', { id }))
       }
+      if (enabled && !(await deps.allowed(plugin, ctx.chat))) return ctx.reply(tr(ctx)('plan.locked', { id }))
       await deps.setEnabled(plugin, ctx.chat.id, enabled)
       await ctx.reply(tr(ctx)(enabled ? 'plugins.enabled' : 'plugins.disabled', { id }))
     })
@@ -210,5 +224,23 @@ export function createBuiltinComposer(deps: BuiltinDeps): Composer<TgpContext> {
   register('set', 'admin', setHandler('set'))
   register('setglobal', 'superuser', setHandler('setglobal'))
 
-  return composer
+  // 按钮菜单：私聊 /start 主菜单、群里 /plan、套餐申请和到期提醒
+  const menu = createMenu({
+    botId,
+    tr,
+    t: deps.t,
+    saas: deps.saas,
+    roles: deps.roles,
+    chats: deps.chats,
+    admin: deps.admin,
+    pluginNames: new Map(plugins.map((p) => [p.id, p.name ?? p.id])),
+    logger: deps.logger,
+    clock: deps.clock,
+  })
+  menu.setSettingsOpener((ctx) => settings.open(ctx))
+  for (const name of ['menu', 'plan'] as const) {
+    commands.add({ name, pluginId: CORE_PLUGIN_ID, role: 'user', description: deps.t(`cmd.${name}`) })
+  }
+  composer.use(menu.composer)
+  return { composer, menu }
 }

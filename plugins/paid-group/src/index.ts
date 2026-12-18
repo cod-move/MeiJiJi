@@ -6,9 +6,9 @@ import {
   GrammyError,
   InlineKeyboard,
   isValidTimeZone,
-  type TgpContext,
+  type MeijijiContext,
   z,
-} from '@tgp/sdk'
+} from '@meijiji/sdk'
 
 type Mode = 'monthly' | 'once'
 type Status = 'active' | 'expired' | 'refunded'
@@ -292,10 +292,10 @@ export default definePlugin({
     const isActive = (m: Member | undefined, at = now()) =>
       m?.status === 'active' && (m.expires_at === null || m.expires_at > at)
 
-    const modeText = (locale: string | TgpContext, mode: Mode) =>
+    const modeText = (locale: string | MeijijiContext, mode: Mode) =>
       i18n.t(locale, mode === 'monthly' ? 'perMonth' : 'forever')
 
-    const untilText = async (locale: string | TgpContext, chatId: number, expiresAt: number | null) => {
+    const untilText = async (locale: string | MeijijiContext, chatId: number, expiresAt: number | null) => {
       if (expiresAt === null) return i18n.t(locale, 'untilForever')
       const { timezone } = await config.get(chatId)
       return i18n.t(locale, 'untilDate', { time: `${formatZonedTime(expiresAt, timezone)} (${timezone})` })

@@ -12,7 +12,7 @@
 ## Docker Compose（PostgreSQL，推荐）
 
 ```bash
-git clone <仓库地址> tgp && cd tgp
+git clone <仓库地址> meijiji && cd meijiji
 cp .env.example .env
 # 编辑 .env：填写 BOT_TOKEN、SUPERUSERS，把 POSTGRES_PASSWORD 设成随机字符串
 docker compose up -d --build
@@ -30,14 +30,14 @@ docker compose logs -f bot
 ## 单个容器（SQLite）
 
 ```bash
-docker build -t tgp .
-docker run -d --name tgp --restart unless-stopped \
-  --env-file .env -v tgp-data:/app/data \
+docker build -t meijiji .
+docker run -d --name meijiji --restart unless-stopped \
+  --env-file .env -v meijiji-data:/app/data \
   -p 127.0.0.1:8080:8080 -e HTTP_PORT=8080 \
-  tgp
+  meijiji
 ```
 
-`.env` 里保持 `DATABASE=./data/tgp.db`，数据库文件在 `tgp-data` 卷里（容器内 `/app/data/tgp.db`）。
+`.env` 里保持 `DATABASE=./data/tgp.db`，数据库文件在 `meijiji-data` 卷里（容器内 `/app/data/tgp.db`）。
 不需要 HTTP 服务（没有后台、不用 Webhook 和 webhook-relay）时可以去掉 `-p` 和 `-e HTTP_PORT`。
 
 SQLite 只能单实例运行。以后要换成 PostgreSQL，目前没有自动迁移数据的工具。
@@ -55,18 +55,18 @@ pnpm start
 `pnpm start` 等于在 `apps/server` 下运行 `node --import tsx src/main.ts`。用 systemd 等进程管理器时，建议直接运行这条命令（不经过 pnpm），这样停止服务时进程能收到 SIGTERM、正常退出：
 
 ```ini
-# /etc/systemd/system/tgp.service
+# /etc/systemd/system/meijiji.service
 [Service]
-WorkingDirectory=/opt/tgp/apps/server
+WorkingDirectory=/opt/meijiji/apps/server
 ExecStart=/usr/bin/node --import tsx src/main.ts
 Restart=always
-User=tgp
+User=meijiji
 
 [Install]
 WantedBy=multi-user.target
 ```
 
-`.env` 放在仓库根目录（`/opt/tgp/.env`），平台启动时会读取它。
+`.env` 放在仓库根目录（`/opt/meijiji/.env`），平台启动时会读取它。
 
 ## 反向代理和 https
 
@@ -157,11 +157,11 @@ bot.example.com {
 
 ## 安装 npm 上的插件
 
-`pnpm tgp add` 会修改 `apps/server/package.json`、`pnpm-lock.yaml` 和 `apps/server/plugins.json`。用 Docker 部署时，在宿主机的仓库目录里执行，然后重新构建镜像：
+`pnpm meijiji add` 会修改 `apps/server/package.json`、`pnpm-lock.yaml` 和 `apps/server/plugins.json`。用 Docker 部署时，在宿主机的仓库目录里执行，然后重新构建镜像：
 
 ```bash
 pnpm install          # 宿主机需要 Node.js 和 pnpm
-pnpm tgp add tgp-plugin-weather
+pnpm meijiji add meijiji-plugin-weather
 docker compose up -d --build
 ```
 
@@ -170,17 +170,17 @@ docker compose up -d --build
 PostgreSQL：
 
 ```bash
-docker compose exec -T postgres pg_dump -U tgp -Fc tgp > tgp-$(date +%F).dump
+docker compose exec -T postgres pg_dump -U tgp -Fc tgp > meijiji-$(date +%F).dump
 # 恢复到空数据库
-docker compose exec -T postgres pg_restore -U tgp -d tgp --clean --if-exists < tgp-2026-12-17.dump
+docker compose exec -T postgres pg_restore -U tgp -d tgp --clean --if-exists < meijiji-2026-12-17.dump
 ```
 
 SQLite：停止服务后复制数据库文件（连同同目录下的 `-wal`、`-shm` 文件）。不停服务直接复制，可能拿到不完整的数据。
 
 ```bash
-docker stop tgp
-docker run --rm -v tgp-data:/data -v "$PWD":/backup busybox tar czf /backup/tgp-data.tgz -C /data .
-docker start tgp
+docker stop meijiji
+docker run --rm -v meijiji-data:/data -v "$PWD":/backup busybox tar czf /backup/meijiji-data.tgz -C /data .
+docker start meijiji
 ```
 
 ## 升级

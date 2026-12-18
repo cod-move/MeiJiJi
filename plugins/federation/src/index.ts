@@ -5,12 +5,12 @@ import {
   displayName,
   escapeHtml,
   InlineKeyboard,
+  type MeijijiContext,
   MODERATION_EVENT,
   type ModerationEvent,
   parseTarget,
-  type TgpContext,
   z,
-} from '@tgp/sdk'
+} from '@meijiji/sdk'
 
 /** 本插件的表结构（Kysely 类型） */
 interface Tables {
@@ -452,7 +452,7 @@ export default definePlugin({
     })
 
     /** 群里的联盟命令共用：必须在群里、群在联盟中；requireAdmin 时还要求是联盟管理员 */
-    const groupFed = async (ctx: TgpContext, requireAdmin: boolean): Promise<Fed | undefined> => {
+    const groupFed = async (ctx: MeijijiContext, requireAdmin: boolean): Promise<Fed | undefined> => {
       if (ctx.chat?.type !== 'group' && ctx.chat?.type !== 'supergroup') {
         await ctx.reply(i18n.t(ctx, 'groupOnly'))
         return undefined
@@ -469,7 +469,10 @@ export default definePlugin({
       return fed
     }
 
-    const by = (ctx: TgpContext) => ({ id: ctx.from?.id ?? 0, name: ctx.from ? displayName(ctx.from) : '' })
+    const by = (ctx: MeijijiContext) => ({
+      id: ctx.from?.id ?? 0,
+      name: ctx.from ? displayName(ctx.from) : '',
+    })
 
     /* ---------------- 联盟管理 ---------------- */
 
@@ -530,7 +533,7 @@ export default definePlugin({
     command('joinfed', { description: '让本群加入联盟（群主）' }, async (ctx) => {
       if (ctx.chat.type !== 'group' && ctx.chat.type !== 'supergroup')
         return ctx.reply(i18n.t(ctx, 'groupOnly'))
-      if (!(await ctx.tgp.hasRole('creator'))) return ctx.reply(i18n.t(ctx, 'creatorOnly'))
+      if (!(await ctx.meijiji.hasRole('creator'))) return ctx.reply(i18n.t(ctx, 'creatorOnly'))
       const id = ctx.match.trim().toLowerCase()
       if (!id) return ctx.reply(i18n.t(ctx, 'joinUsage'))
       const fed = FED_ID.test(id) ? await getFed(id) : undefined
@@ -554,7 +557,7 @@ export default definePlugin({
     command('leavefed', { description: '让本群退出联盟（群主）' }, async (ctx) => {
       if (ctx.chat.type !== 'group' && ctx.chat.type !== 'supergroup')
         return ctx.reply(i18n.t(ctx, 'groupOnly'))
-      if (!(await ctx.tgp.hasRole('creator'))) return ctx.reply(i18n.t(ctx, 'creatorOnly'))
+      if (!(await ctx.meijiji.hasRole('creator'))) return ctx.reply(i18n.t(ctx, 'creatorOnly'))
       const fed = await fedOfChat(ctx.chat.id)
       if (!fed) return ctx.reply(i18n.t(ctx, 'notInFed'))
       await db
@@ -802,7 +805,10 @@ export default definePlugin({
 
     /* ---------------- 自动执行：被封禁的人进群或发言 ---------------- */
 
-    const enforce = async (ctx: TgpContext, users: Array<{ id: number; name: string; isBot: boolean }>) => {
+    const enforce = async (
+      ctx: MeijijiContext,
+      users: Array<{ id: number; name: string; isBot: boolean }>,
+    ) => {
       const chat = ctx.chat
       if (!chat || (chat.type !== 'group' && chat.type !== 'supergroup')) return false
       const pending = users.filter((u) => !u.isBot && (clean.get(`${chat.id}:${u.id}`) ?? 0) <= now())

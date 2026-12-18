@@ -1,22 +1,22 @@
 {
-  "name": "@tgp/plugin-federation",
+  "name": "@meijiji/plugin-federation",
   "version": "0.1.0",
   "description": "多个群组成联盟，在一个群封禁，所有成员群同步封禁",
   "type": "module",
   "keywords": [
-    "tgp-plugin"
+    "meijiji-plugin"
   ],
   "exports": {
     ".": "./src/index.ts"
   },
-  "tgp": {
+  "meijiji": {
     "id": "federation"
   },
   "dependencies": {
-    "@tgp/sdk": "workspace:*"
+    "@meijiji/sdk": "workspace:*"
   },
   "devDependencies": {
-    "@tgp/testing": "workspace:*",
-    "@tgp/plugin-admin": "workspace:*"
+    "@meijiji/testing": "workspace:*",
+    "@meijiji/plugin-admin": "workspace:*"
   }
 }

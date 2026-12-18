@@ -1,4 +1,4 @@
-import { type AiChatOptions, AiError, type AiMessage, type AiProvider, type AiReply } from '@tgp/sdk'
+import { type AiChatOptions, AiError, type AiMessage, type AiProvider, type AiReply } from '@meijiji/sdk'
 
 export interface OpenAiCompatibleOptions {
   /** 接口地址，到 /v1 为止，例如 https://api.deepseek.com/v1、http://localhost:11434/v1 */

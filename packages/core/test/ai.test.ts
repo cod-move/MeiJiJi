@@ -1,5 +1,5 @@
 import { createServer, type Server } from 'node:http'
-import { AiError } from '@tgp/sdk'
+import { AiError } from '@meijiji/sdk'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   AnthropicProvider,

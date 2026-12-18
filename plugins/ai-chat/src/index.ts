@@ -1,4 +1,4 @@
-import { AiError, type AiMessage, definePlugin, displayName, type TgpContext, z } from '@tgp/sdk'
+import { AiError, type AiMessage, definePlugin, displayName, type MeijijiContext, z } from '@meijiji/sdk'
 
 /** 对话记录保留多久（没人说话时） */
 const HISTORY_TTL = 24 * 60 * 60_000
@@ -97,7 +97,7 @@ export default definePlugin({
       return next
     }
 
-    const ask = async (ctx: TgpContext, question: string) => {
+    const ask = async (ctx: MeijijiContext, question: string) => {
       const chat = ctx.chat
       const from = ctx.from
       const messageId = ctx.msg?.message_id
@@ -107,7 +107,7 @@ export default definePlugin({
       const cfg = await config.get(ctx)
       const day = new Date(now()).toISOString().slice(0, 10)
       const quotaKey = `quota:${day}`
-      const unlimited = cfg.dailyLimit === 0 || (await ctx.tgp.hasRole('superuser'))
+      const unlimited = cfg.dailyLimit === 0 || (await ctx.meijiji.hasRole('superuser'))
       const used = (await kv.user(from.id).get<number>(quotaKey)) ?? 0
       if (!unlimited && used >= cfg.dailyLimit) {
         await ctx.reply(i18n.t(ctx, 'quota', { limit: cfg.dailyLimit }), replyTo)

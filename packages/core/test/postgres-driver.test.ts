@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { PGLiteSocketServer } from '@electric-sql/pglite-socket'
-import { definePlugin } from '@tgp/sdk'
+import { definePlugin } from '@meijiji/sdk'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-// core 不能依赖 @tgp/testing（会循环依赖），直接引用源码
+// core 不能依赖 @meijiji/testing（会循环依赖），直接引用源码
 import { createPglite } from '../../testing/src/pglite'
 import { createLogger, createPlatform, PostgresStorage } from '../src'
 
@@ -10,10 +10,10 @@ import { createLogger, createPlatform, PostgresStorage } from '../src'
  * 用真正的 node-postgres 驱动经 TCP 连接数据库：覆盖 createPgPool（连接池、int8 解析、advisory lock、
  * LISTEN/NOTIFY）和多个平台实例共用一个数据库的情况。
  *
- * 默认连接 PGlite 的协议服务器，不需要安装 PostgreSQL。设置 TGP_TEST_PG_URL 时连接真正的 PostgreSQL（CI 里这样跑）；
+ * 默认连接 PGlite 的协议服务器，不需要安装 PostgreSQL。设置 MEIJIJI_TEST_PG_URL 时连接真正的 PostgreSQL（CI 里这样跑）；
  * PGlite 底层只有一个会话，advisory lock 和 NOTIFY 的跨连接行为只有在真正的 PostgreSQL 上才能验证。
  */
-const realUrl = process.env.TGP_TEST_PG_URL
+const realUrl = process.env.MEIJIJI_TEST_PG_URL
 let db: Awaited<ReturnType<typeof createPglite>> | undefined
 let server: PGLiteSocketServer | undefined
 let url: string

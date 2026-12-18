@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
-# 构建：docker build -t tgp .
-# 运行：docker run -d --env-file .env -v tgp-data:/app/data tgp
+# 构建：docker build -t meijiji .
+# 运行：docker run -d --env-file .env -v meijiji-data:/app/data meijiji
 
 FROM node:24-bookworm-slim AS base
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH CI=true
@@ -14,7 +14,7 @@ RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile
 RUN pnpm build:admin
 # 只保留运行需要的依赖（后台页面已经构建成静态文件，Vue、Vite 等不再需要）
 RUN rm -rf node_modules apps/*/node_modules packages/*/node_modules plugins/*/node_modules \
-  && pnpm install --frozen-lockfile --prod --filter @tgp/server...
+  && pnpm install --frozen-lockfile --prod --filter @meijiji/server...
 
 FROM base AS runtime
 ENV NODE_ENV=production

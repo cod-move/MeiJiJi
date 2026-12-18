@@ -1,5 +1,5 @@
-import { matchLocale } from '@tgp/core'
-import { definePlugin, type PluginI18n } from '@tgp/sdk'
+import { matchLocale } from '@meijiji/core'
+import { definePlugin, type PluginI18n } from '@meijiji/sdk'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createTestBot, type TestBot } from '../src'
 

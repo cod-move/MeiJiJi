@@ -1,4 +1,4 @@
-import { type AnyPlugin, type PluginI18n, renderTemplate } from '@tgp/sdk'
+import { type AnyPlugin, type PluginI18n, renderTemplate } from '@meijiji/sdk'
 import { matchLocale } from './i18n.ts'
 import type { LocaleService } from './locale.ts'
 import type { CoreLogger } from './logger.ts'
@@ -17,7 +17,7 @@ export function createPluginI18n(
   return {
     locales: available,
     t(target, key, params = {}) {
-      const tag = typeof target === 'string' ? target : target.tgp?.locale
+      const tag = typeof target === 'string' ? target : target.meijiji?.locale
       const locale = matchLocale(tag, available) ?? fallback
       const text =
         (locale === undefined ? undefined : messages[locale]?.[key]) ??

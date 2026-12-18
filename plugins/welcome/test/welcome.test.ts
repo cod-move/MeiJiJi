@@ -1,4 +1,4 @@
-import { createTestBot } from '@tgp/testing'
+import { createTestBot } from '@meijiji/testing'
 import { afterEach, describe, expect, it } from 'vitest'
 import welcome from '../src'
 
@@ -54,6 +54,69 @@ describe('welcome 插件', () => {
 
     await t.newMembers(group, [t.user({ first_name: 'Carol' })])
     expect(t.lastText()).toBe('你好 Carol，这里是 G')
+  })
+
+  it('欢迎语可以带图片、格式和按钮', async () => {
+    const t = await setup()
+    const group = t.group({ title: 'G' })
+    const admin = t.user({ first_name: 'Admin' })
+    t.setMember(group.id, admin.id, 'administrator')
+
+    await t.message(
+      group,
+      admin,
+      '/setwelcome 欢迎 {name}\n[群规](https://t.me/g/1) [官网](https://a.com)\n[客服](tg://resolve?domain=x)',
+    )
+    await t.newMembers(group, [t.user({ first_name: 'A<B' })])
+    expect(t.lastCall('sendMessage')).toMatchObject({
+      text: '欢迎 A<B',
+      reply_markup: {
+        inline_keyboard: [
+          [
+            { text: '群规', url: 'https://t.me/g/1' },
+            { text: '官网', url: 'https://a.com' },
+          ],
+          [{ text: '客服', url: 'tg://resolve?domain=x' }],
+        ],
+      },
+    })
+
+    await t.message(group, admin, '/setwelcome 你好\n[坏的](javascript:alert)')
+    expect(t.lastText()).toContain('按钮链接无效')
+
+    // 回复一张带格式说明的图片：图片、格式都保留
+    const photo = await t.message(group, admin, '', {
+      text: undefined,
+      photo: [{ file_id: 'PHOTO', file_unique_id: 'p', width: 1, height: 1 }],
+      caption: '欢迎 {name}',
+      caption_entities: [{ type: 'bold', offset: 0, length: 2 }],
+    })
+    await t.reply(group, admin, '/setwelcome', photo)
+    expect(t.lastText()).toContain('欢迎语已更新')
+    await t.newMembers(group, [t.user({ first_name: 'A<B' })])
+    expect(t.lastCall('sendPhoto')).toMatchObject({
+      photo: 'PHOTO',
+      caption: '<b>欢迎</b> A&lt;B',
+      parse_mode: 'HTML',
+    })
+
+    await t.message(group, admin, '/setwelcome reset')
+    await t.newMembers(group, [t.user({ first_name: 'C' })])
+    expect(t.lastText()).toBe('欢迎 C 加入 G！')
+  })
+
+  it('以前保存的纯文字欢迎语照样能用', async () => {
+    const t = await setup()
+    const group = t.group({ title: 'G' })
+    const botId = t.platform.bots[0]?.id ?? ''
+    await t.platform.storage.kvSet(
+      `cfg:${botId}:welcome`,
+      String(group.id),
+      { text: '老欢迎语 {name}' },
+      null,
+    )
+    await t.newMembers(group, [t.user({ first_name: 'D' })])
+    expect(t.lastText()).toBe('老欢迎语 D')
   })
 
   it('不在私聊中生效', async () => {

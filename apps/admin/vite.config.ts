@@ -2,7 +2,7 @@ import vue from '@vitejs/plugin-vue'
 import { defineConfig } from 'vite'
 
 /** 开发时把接口请求转给本地运行的平台（pnpm dev 或 pnpm mock:admin） */
-const target = process.env.TGP_ADMIN_API ?? 'http://localhost:8787'
+const target = process.env.MEIJIJI_ADMIN_API ?? 'http://localhost:8787'
 
 export default defineConfig({
   base: '/admin/',
